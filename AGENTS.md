@@ -58,7 +58,8 @@ src/engine/   rules engine (pure TS, no rendering)
 src/bot/      AI: Bot interface, baseline bots (random, greedy), match runner,
               routes, heat and danger maps
 src/bot/intent/  the intent bot: situation, plays, intentions, orchestrator
-              (later: planner, style layer)
+src/bot/planner/ the planner bot: imagined outcomes, position judgement,
+              lookahead search (uses the intent orchestrator)
 src/harness/  Node-only tools (tournament); runs TS directly with node
 src/viewer/   browser viewer (canvas), deployed to Pages
 scripts/      repo tooling (rulebook guard)
@@ -72,7 +73,7 @@ reference/    LOCAL ONLY: rulebook PDF and text extract (gitignored)
 npm install        # deps + installs .githooks as the hooks path
 npm test           # vitest, run once
 npm run typecheck  # tsc, browser config plus Node config (tsconfig.node.json)
-npm run tournament -- --a greedy --b random --games 200 --save 5
+npm run tournament -- --a planner --b intent --games 100 --jobs 16 --save 5
                    # bot vs bot results; --save writes replays to replays/
 npm run dev        # viewer dev server
 npm run build      # viewer build to dist/

@@ -74,7 +74,7 @@ $<HTMLSelectElement>('awayTeam').value = 'orc';
 for (const id of ['opponent', 'homeBot', 'awayBot']) {
   $<HTMLSelectElement>(id).innerHTML = botOptions;
   // The strongest bot by default, except as the Watch mode benchmark.
-  $<HTMLSelectElement>(id).value = id === 'awayBot' ? 'greedy' : 'intent';
+  $<HTMLSelectElement>(id).value = id === 'awayBot' ? 'intent' : 'planner';
 }
 
 // ---------------------------------------------------------------------------

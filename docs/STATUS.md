@@ -2,7 +2,7 @@
 
 Update this file at the end of every session.
 
-**Phase:** 4 done (intent bot); Phase 5 next
+**Phase:** 5 done (planner bot); Phase 6 next
 **Edition:** Third Season (decision 0011)
 **Last updated:** 2026-12-19
 
@@ -61,14 +61,25 @@ Update this file at the end of every session.
   risky one whose failure costs least). Against greedy over 100 games: 49
   wins, 34 draws, 17 losses; 20 of 20 against random. About 0.5 s per game.
   The viewer shows each bot's plan and now defaults to intent.
+- Phase 5: the `planner` bot (`src/bot/planner/`). For each activation it
+  lists plausible plans for every player, imagines each one's outcomes (a
+  failed roll ends the turn there), judges the resulting boards with one
+  evaluation (material, our ball's progress against the carrier's blitz
+  danger, their carrier's reach through our tackle zones, loose ball), and
+  looks one activation deeper for the best six. Risk ordering and hand-offs
+  come out of the search, not out of rules. Over 100 games: 29 wins, 57
+  draws, 14 losses against intent; 66, 27, 7 against greedy. About 1.2 s per
+  game. The harness gained `--jobs` for parallel games. The viewer now
+  defaults to the planner (intent as the Watch mode opponent).
 
 ## Next
 
-1. Phase 5: a turn planner that weighs whole action sequences by expected
-   value, replacing the intent bot's one-activation-at-a-time choices.
-   Known weak spots to aim at: blitzes cause many turnovers, no pass play
-   beyond passing to score, defence is passive in a mirror (intent vs
-   intent games are mostly 0:0), cage corners are not chosen by fit.
+1. Phase 6: tune the evaluation weights by self-play (planner against
+   itself and the fixed benchmarks). Known weak spots: many draws (it is
+   cautious), long passes almost never thrown, blitzes still the biggest
+   source of turnovers, the planner moves far fewer players than intent
+   (players with no job stand still), injuries and the ball bounce are
+   simplified in the imagined outcomes.
 2. Check the `VERIFY` approximations listed in docs/RULES.md.
 3. Deferred rules: fouls, jumping over prone players, stalling, weather,
    remaining kick-off events, Distracted.

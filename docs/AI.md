@@ -92,6 +92,29 @@ It must beat greedy clearly in the harness. Phase 5 replaces the simple
 execution with a turn planner that weighs whole action sequences by
 expected value.
 
+## Phase 5: turn planner (built)
+
+`src/bot/planner/`. The orchestrator still picks the intention (it decides
+stalling and explains the plan); the planner decides the actions.
+
+- `imagine.ts`: each plan (activate a player, walk a route, finish with a
+  block, pass, hand-off or pick-up) splits into outcomes with chances: a
+  failed roll, each block result, a dropped catch. A turnover ends the turn.
+- `evaluate.ts`: one judgement of a board if our turn ended now. Material on
+  its feet; our ball worth possession plus progress (with time pressure)
+  minus blitz danger times what losing it costs; their ball worth minus how
+  far their carrier can get through our tackle zones; a loose ball by who
+  reaches it first.
+- `search.ts`: list plans, score each by its outcomes, look one activation
+  deeper for the best six, and end the turn when nothing beats stopping.
+  Boards where the turn goes on also count most of the unfinished cage and a
+  small value per player still to act, which is what pushes risky actions
+  later in the turn.
+
+What came out of it without being written as rules: safe actions before
+risky ones, hand-offs to faster players (more for Humans than Orcs),
+blitzes on cage guards rather than only the carrier.
+
 ## Style layer (Phase 7)
 
 Picks from the core's candidates rather than always taking the top one.
