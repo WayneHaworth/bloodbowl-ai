@@ -1,0 +1,79 @@
+# GPT coaching notes
+
+## 2026-12-19, support on defence
+
+The baseline for this challenge is `gpt_v4@gpt-v4` against the league in main at
+`9a9cca1`. The shared evaluator played 100 pairs for every opponent and matchup
+starting at 5000. The 2,400 games included the champion playing itself.
+V4 went 1499/523/378, 73.4% points, +0.837 TD per game. Saved in
+`eval/gpt-v4.json`.
+
+### Idea
+
+Two players can often achieve more in succession than either could alone.
+
+* Before committing a blitzer to an unmarked carrier, look for a free helper.
+  Check if another player can still hit without rolling for the approach.
+  Reject paths through the proposed assist square and include the cost of
+  the block. Prefer to keep a player with Block available. Replan with the
+  actual board and use engine odds to value the hit.
+* Give higher priority to clean assists and knocking down opposing scoring threats.
+* If enough players remain to contest the ball and cover the receivers, try
+  to keep one unmarked player within scoring range for a recovery. A runner
+  can still be used for an immediate sack, cover or pickup. With no following
+  turn, stop investing in the outlet.
+
+V4 and v5 share the activation controller in `v4/`. Only v5 enables these
+choices. The reference implementation stays frozen in the original Git tag.
+
+### Development trials
+
+All figures below are paired changes in TD margin per game using the shared
+evaluator. Trials use overlapping development seeds. They help select an idea
+and do not establish independent effects.
+
+| Trial | Pairs per matchup | vs v4 | vs intent | vs planner |
+| --- | ---: | ---: | ---: | ---: |
+| Keep one receiver free | 36 | -0.037 | +0.153 | |
+| Kick into midfield | 36 | -0.208 | -0.106 | |
+| Keep the distributor deeper | 48 | -0.181 | +0.101 | |
+| Prioritise assists and defensive hits | 44 | -0.034 | +0.201 | |
+| Accelerate the advance | 40 | -0.113 | +0.129 | |
+| Support plus an outlet | 46 | +0.076 | +0.145 | +0.261 |
+
+The combined prototype improved by +0.161 against three opponents over 828
+games. I tightened the route check to exclude blocked paths and account for
+standing up before the full gate. Only the full gate includes Gemini.
+
+### Full gate, original league
+
+`npm run eval -- --a gpt_v5 --pairs 100 --jobs 16 --baseline eval/gpt-v4.json`
+
+**Gate: PASS.** V5 scored 1547/506/347, 75.0% points and +0.928 TD per game
+over 2,400 games. Difference from v4 over 1,200 matched pairs was +0.091
+TD per game (95% CI +0.034 to +0.148, z 3.15, p 0.0016).
+
+| Opponent | W/D/L | Points | V5 TD margin | Change vs baseline (95% half-width) |
+| --- | --- | ---: | ---: | ---: |
+| planner@claude-beam | 448/110/42 | 83.8% | +1.328 | +0.142 +/- 0.123 |
+| gemini@gemini-v3 | 372/163/65 | 75.6% | +0.845 | +0.008 +/- 0.105 |
+| gpt_v4@gpt-v4 | 237/148/215 | 51.8% | +0.093 | +0.093 +/- 0.109 |
+| intent@claude-beam | 490/85/25 | 88.8% | +1.445 | +0.120 +/- 0.115 |
+
+The league result is significant. The direct v4 matchup is inconclusive
+(p 0.0933). Against Gemini, TD margin barely changed and points fell from
+76.0% to 75.6%. A separate shared eval check of live v4 against tagged v4
+matched every one of the baseline's 300 self-play pair margins.
+
+### Lessons and next checks
+
+* A safe square for the helper can be the only approach square for the hitter.
+  Check the path, not just the destination. The tactical tests give examples.
+* A slower approach looked promising against intent and regressed against v4.
+  Compare different playing styles before trusting an apparent improvement.
+* The helper check uses the existing best routes. It can miss an equally safe
+  detour if the stored route is blocked. It also estimates assist value before
+  replanning, so a helper is no guarantee of extra dice. A future experiment
+  could compare actual changes in block odds for a few shortlisted moves.
+* Receiver position is a proxy for a future pass or handoff. Check whether
+  actual delivery range or the risk of the next blitz improves this choice.

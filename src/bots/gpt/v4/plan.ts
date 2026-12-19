@@ -1,3 +1,4 @@
+import { canHitAfterAssist } from './support.ts';
 import { runFirst } from './finish.ts';
 import {
   ballSquare,
@@ -37,7 +38,7 @@ export interface Plan {
 }
 
 // One coordinator ranks activations, then replans after the real rolls.
-export function plan(v: BotView, legal: readonly Action[], pitch: Pitch): Plan {
+export function plan(v: BotView, legal: readonly Action[], pitch: Pitch, support = false): Plan {
   const us = v.active,
     team = v.teams[us];
   const last = team.turn >= v.format.turnsPerHalf;
@@ -121,6 +122,11 @@ export function plan(v: BotView, legal: readonly Action[], pitch: Pitch): Plan {
       threats.set(q, (c ? 1 : 0.43) * grade * (count === 0 ? 1 : count === 1 ? 0.67 : 0.025));
     }
   }
+  // V5 keeps one receiver free for a recovery when we have spare bodies.
+  // The runner can still cover, sack, or get directly onto the ball.
+  const counter = support && !last && !protect && mates.length > threats.size + 2;
+  const outletReady = counter && open.length === 1 ? open[0] : undefined;
+  const needAssist = support && theirBall && !markersOf(v, c.side, ball).length;
   const freeBall = !c && !markersOf(v, us, ball).length;
   const inRange = (q: Player, s: Square) => distance(q.pos!, s) - movementLeft(q);
   const nearest = (s: Square) =>
@@ -192,6 +198,20 @@ export function plan(v: BotView, legal: readonly Action[], pitch: Pitch): Plan {
         const rating = 65 + runner(p) - toGo(s) * 1.3 + separation * 1.6 - (sideline ? 6 : 0);
         offer(rating, p, r, 'move', 'Run a receiving lane');
       }
+      if (
+        counter &&
+        !open.length &&
+        !reserved &&
+        !marked &&
+        !enemies.length &&
+        r.steps &&
+        r.chance === 1 &&
+        toGo(s) <= effMa(p) + 1 &&
+        d <= effMa(p) + 1
+      ) {
+        const quality = runner(p) - d * 1.4 - (sideline ? 8 : 0) - Math.max(0, toGo(s) - effMa(p)) * 4;
+        offer(32 + quality, p, r, 'move', 'Stay open for the counterattack');
+      }
       if (!reserved && threats.size && r.steps && r.chance === 1) {
         let denial = 0;
         for (const q of enemies) {
@@ -218,9 +238,11 @@ export function plan(v: BotView, legal: readonly Action[], pitch: Pitch): Plan {
         const target = q === c;
         const close = distance(q.pos!, ball);
         const removesMarker = close === 1 && !theirBall;
+        // Removing a potential scorer can secure a full turn to recover.
+        const threatBonus = support ? 77 : 49;
         const impact =
-          25 +
-          (threats.has(q) ? 49 : 0) +
+          (support && !protect ? 37 : 25) +
+          (threats.has(q) ? threatBonus : 0) +
           (target ? 85 : removesMarker ? 35 : 0) +
           (surf ? 32 : 0) +
           Math.max(0, 6 - close) * 1.6 +
@@ -249,10 +271,11 @@ export function plan(v: BotView, legal: readonly Action[], pitch: Pitch): Plan {
           q,
         );
       }
+      if (p === outletReady && d > 1) continue;
       if (!r.steps || reserved || (protect && open.includes(p)) || r.chance < 0.4) continue;
       const sideRisk = sideline ? 7 : 0;
       const assist = enemies.some((q) => markersOf(v, q.side, q.pos!).some((t) => t !== p && !t.activated && t !== c));
-      const help = assist && enemies.length === 1 ? 17 : 0;
+      const help = assist && enemies.length === 1 ? (support ? 27 : 17) : 0;
       let value: number;
       if (protect) {
         const dx = (s.x - ball.x) * dir;
@@ -271,6 +294,16 @@ export function plan(v: BotView, legal: readonly Action[], pitch: Pitch): Plan {
           enemies.length * 2 +
           help -
           friends.length * 1.1;
+        // Prefer to mark with a helper and keep the better hitter free.
+        if (
+          needAssist &&
+          d === 1 &&
+          enemies.length === 1 &&
+          r.chance === 1 &&
+          canHitAfterAssist(v, routes, p, s, ball)
+        ) {
+          value += hasSkill(p, 'Block') ? 40 : 45;
+        }
         if (d === 1 && theirBall && enemies.length === 1 && [...routes].some(([m]) => m !== p && hasSkill(m, 'Block')))
           value += 18;
       }
