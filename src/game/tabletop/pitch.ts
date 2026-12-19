@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu';
-import { mix, texture, uv, vec2, vec3 } from 'three/tsl';
+import { mix, positionWorld, texture, uv, vec2, vec3 } from 'three/tsl';
+import { grow } from './grass.ts';
 import { props } from './props.ts';
 import { furniture } from './room.ts';
 import { tray } from './coordinates.ts';
@@ -86,10 +87,6 @@ function grass(f: FormatConfig): T.CanvasTexture {
 
   c.fillStyle = '#ecedd8b0';
   for (let x = 1; x < w; x++) {
-    for (let y = 1; y < h; y++) {
-      c.fillRect(x - .075, y - .015, .15, .03);
-      c.fillRect(x - .015, y - .075, .03, .15);
-    }
     c.fillRect(x - .025, 0, .05, .18);
     c.fillRect(x - .025, h - .18, .05, .18);
   }
@@ -124,27 +121,42 @@ function flock(): T.DataTexture {
   return map;
 }
 
-export function buildPitch(f: FormatConfig, guides: T.CanvasTexture, oak: T.Texture, wear: T.UniformNode<'float'>): T.Group {
+export function buildPitch(f: FormatConfig, guides: T.CanvasTexture, oak: T.Texture, wear: T.UniformNode<'float'>, grid: T.UniformNode<'float'>) {
   const group = new T.Group();
   const { length: w, width: h } = f;
   const turf = grass(f);
   const grain = flock();
   const surface = new T.MeshStandardNodeMaterial({ roughness: .93 });
-  const squares = uv().mul(vec2(w, h));
+  const squares = vec2(positionWorld.x.add(w / 2), positionWorld.z.negate().add(h / 2));
+  const fieldUV = squares.div(vec2(w, h));
   const fibres = texture(grain, squares.mul(.48)).r.mul(.69).add(.68);
   const patches = texture(grain, squares.mul(.012)).r.mul(.36).add(.8);
-  const chalk = texture(guides);
-  // Break up grass and chalk alike. Keep projected guides above the wear.
+  // Break up the turf and the permanent field markings together.
   const clumps = texture(grain, squares.mul(.049)).r;
   const dirt = patches.sub(.8).mul(2.4).add(clumps.mul(.32)).add(fibres.mul(.16));
   const worn = dirt.smoothstep(.37, 1.04).mul(wear);
   const earth = mix(vec3(.115, .062, .027), vec3(.26, .17, .064), clumps);
-  const dye = mix(texture(turf).rgb, earth, worn);
-  surface.colorNode = mix(dye.mul(fibres).mul(patches), chalk.rgb, chalk.a);
+  const dye = mix(texture(turf, fieldUV).rgb, earth, worn);
+  const paint = dye.mul(fibres).mul(patches);
   const field = new T.Mesh(new T.PlaneGeometry(w, h), surface);
   field.rotation.x = -Math.PI / 2;
   field.receiveShadow = true;
-  group.add(field);
+  surface.colorNode = paint;
+  const blades = grow(f, paint, grain, wear);
+  // A separate translucent sheet just inside the grass tips. Screen-space
+  // derivatives keep lines a consistent fine weight as the camera orbits.
+  const veil = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+  const cell = uv().mul(vec2(w, h));
+  const span = cell.fwidth().max(.0001);
+  const edge = cell.add(.5).fract().sub(.5).abs().div(span);
+  const line = edge.x.min(edge.y).smoothstep(.08, 1.02).oneMinus().mul(grid);
+  const chalk = texture(guides);
+  const alpha = line.mul(chalk.a.oneMinus()).add(chalk.a);
+  veil.colorNode = mix(vec3(1, .92, .70), chalk.rgb, chalk.a.div(alpha.max(.0001)));
+  veil.opacityNode = alpha;
+  const overlay = new T.Mesh(new T.PlaneGeometry(w, h), veil);
+  overlay.rotation.x = -Math.PI / 2;
+  group.add(field, blades.mesh, overlay);
 
   const brass = new T.MeshStandardMaterial({ color: 0xd8a256, metalness: .52, roughness: .35 });
   const walnut = new T.MeshStandardMaterial({ color: 0x562e21 });
@@ -200,6 +212,7 @@ export function buildPitch(f: FormatConfig, guides: T.CanvasTexture, oak: T.Text
         obj.material.dispose();
       }
     });
+    blades.mesh.removeFromParent();
   });
-  return group;
+  return { group, overlay, grass: blades.update };
 }

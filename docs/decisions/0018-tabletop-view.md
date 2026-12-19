@@ -12,8 +12,8 @@ review so the review scratch checkout can resolve three and its types.
 ## One game, two views
 
 The table draws the same BoardView used by the 2D canvas. A transparent
-canvas supplies overlays, routes, roll badges and highlights to a TSL turf
-material. The engine sees no camera or gesture data. The model follows
+canvas supplies overlays, routes, roll badges and highlights to a separate
+layer over the turf. The engine sees no camera or gesture data. The model follows
 the pointer while lifted. On release the existing boardClick, risk prompt
 and legal action checks determine the result. Dragging never requests a
 block, handoff or pass. A cancelled drop returns to the last known square.
@@ -61,3 +61,22 @@ or time-of-day simulation. The spare dice are scenery, independent of rolls.
 The model portraits are the original Foundry thumbnail PNGs supplied with
 the matching GLBs. The tabletop UI and the renderer are loaded together on
 demand. Keep the 2D view available for lower power hardware.
+
+## Grass, guides and rolls
+
+The field uses a single instanced mesh of four-blade tufts. The instance
+count grows with projected square size. Each blade samples the same wear
+and painted markings as the underlying pitch. A small mask flattens the
+turf below models and loose balls. Set Grass height or Grass density to
+zero in Lighting to disable the blades. A separate translucent layer holds
+the grid and guides. With Grid opacity at zero, the move wash is continuous
+and routes, risk numbers, hover outlines and permanent markings remain.
+
+Recent events use the existing log formatter. The full log stays in the
+drawer. At a player check or block, six-sided dice tumble above the play
+and stay for a pending choice. These are CSS cubes anchored to projected
+squares. They use recorded events, including in replays. Other die types
+and off-pitch events use the log only. Normal and slow playback allow time
+for a roll to land. Fast and instant show a compact result per batch.
+Try stepping through a block and declining a re-roll. The faces should
+stay the same through the choice and when revisiting the same frame.

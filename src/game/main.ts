@@ -244,7 +244,7 @@ function humanAct(actions: Action[]): void {
   if (!session.live.activation && session.live.phase === 'turn') ui = { ...CLEAR };
   ui = { ...ui, armed: null, confirmEnd: false };
   announce(before);
-  render();
+  render(before);
   schedule();
 }
 
@@ -291,9 +291,9 @@ function schedule(): void {
     checkpoints = [];
     coachBot = null;
     if (delay > 0 || isHumanTurn()) announce(before);
-    render();
+    render(before);
     schedule();
-  }, delay);
+  }, delay >= 350 && session.atLive ? Math.max(delay, table?.rolls.wait() ?? 0) : delay);
 }
 
 // ---------------------------------------------------------------------------
@@ -499,7 +499,7 @@ const r0 = (k: string): string => (k === 'pickup' ? 'the ball bounces away' : 't
 // ---------------------------------------------------------------------------
 // Rendering
 
-function render(): void {
+function render(from = session.cursor): void {
   const s = session.viewed;
   const live = session.atLive && mode !== 'replay';
   const legal = live ? legalActions(s) : [];
@@ -517,6 +517,11 @@ function render(): void {
   renderTools(humanTurn);
   renderDugouts(s, model?.pickable ?? []);
   renderLog();
+  if (table) {
+    const speed = $<HTMLSelectElement>('speed').value;
+    const fast = mode !== 'replay' && !humanTurn && (speed === 'instant' || speed === 'fast');
+    table.rolls.show(session, from, fast);
+  }
 
   const seek = $<HTMLInputElement>('seek');
   seek.max = String(session.states.length - 1);
@@ -769,11 +774,16 @@ function renderLog(): void {
   type Group = { head: string; lines: string[] };
   const groups: Group[] = [{ head: '', lines: [] }];
   let count = 0;
+  const recent: string[] = [];
   for (let i = 1; i <= session.cursor; i++) {
     const st = session.states[i]!;
     for (const e of session.events[i]!) {
       const line = formatEvent(st, e);
       if (!line) continue;
+      if (table) {
+        recent.push(`<li class="${line.kind}">${line.html}</li>`);
+        if (recent.length > 3) recent.shift();
+      }
       if (line.kind === 'head') groups.push({ head: line.html, lines: [] });
       else groups.at(-1)!.lines.push(`<li class="${line.kind}">${line.html}</li>`);
       count++;
@@ -785,6 +795,7 @@ function renderLog(): void {
     .slice(0, 12)
     .map((g) => `${g.head ? `<li class="head">${g.head}</li>` : ''}${g.lines.join('')}`)
     .join('');
+  if (table && $('recent').innerHTML !== recent.join('')) $('recent').innerHTML = recent.join('');
   $('log').innerHTML = html;
   $('log').hidden = count === 0;
 }
@@ -848,6 +859,7 @@ let mount: typeof import('./tabletop/hud.ts').mountHud;
 let unmount: (() => void) | undefined;
 function showTable(next?: Table) {
   table?.cancel();
+  table?.rolls.clear();
   table?.cam.stop();
   unmount?.();
   table = next;

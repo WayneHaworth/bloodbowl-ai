@@ -124,3 +124,19 @@ selected on those games.
 - Vite flags the optional 993 kB bundle (272 kB gzip). Check low end GPUs
   separately. Spare dice are cosmetic. Dust is a screen layer and the
   probe is static. Review this as part of decision 0018.
+
+### Instanced grass, overlay and match feedback
+
+- On gpt/tabletop, decision 0018 now covers the continuous turf, grid,
+  lower left recent plays and dice over the play. No engine or bot changes.
+- Lighting defaults to 100% height, 75% density and 6% grid. The grass can
+  reach 440,000 individual blades in Sevens at full density and close zoom.
+  At zero grid the action wash must have no gutters. Keep it independent
+  of blade colours so moving the camera does not break up the lettering.
+- Checked high and low views with and without the grid in Chrome WebGPU,
+  and rendered the WebGL 2 fallback. A Watch block and its replay step
+  showed the same result. Typecheck, build and 113 tests passed.
+- The 1440 by 900 frame timing check was on a fast desktop. It measured
+  browser frame intervals, not GPU time. Check weaker hardware next.
+  The optional bundle is now 999 kB (275 kB gzip). Dice are projected UI,
+  visible only for player d6 checks and blocks. The log is the full record.

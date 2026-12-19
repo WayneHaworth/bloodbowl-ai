@@ -163,19 +163,24 @@ export class Board {
       this.canvas.height = f.width * cell;
     }
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    this.drawGround(view);
+    this.drawGround(view, 0);
     this.drawMarks(view);
   }
 
-  private drawGround(view: BoardView): void {
-    const { ctx, cell } = this;
-    if (view.overlay) this.drawOverlay(view.overlay);
-    if (view.reach) this.drawReach(view.reach);
+  private wash(p: { x: number; y: number }, pad: number) {
+    // A continuous wash under the tabletop grid. Preserve the 2D cell gutters.
+    this.ctx.fillRect(p.x + pad, p.y + pad, this.cell - 2 * pad, this.cell - 2 * pad);
+  }
+
+  private drawGround(view: BoardView, pad = 1): void {
+    const ctx = this.ctx;
+    if (view.overlay) this.drawOverlay(view.overlay, pad);
+    if (view.reach) this.drawReach(view.reach, pad);
 
     for (const h of view.highlights) {
       const p = this.px(h.square);
       ctx.fillStyle = HIGHLIGHT[h.kind];
-      ctx.fillRect(p.x + 1, p.y + 1, cell - 2, cell - 2);
+      this.wash(p, pad);
     }
   }
 
@@ -268,7 +273,7 @@ export class Board {
     }
   }
 
-  private drawOverlay(o: Overlay): void {
+  private drawOverlay(o: Overlay, pad: number): void {
     const { ctx, cell } = this;
     const f = this.format!;
     ctx.save();
@@ -284,7 +289,7 @@ export class Board {
           // Clear when safe, deepening red as the knock-down chance rises.
           if (v < 0.005) continue;
           ctx.fillStyle = `rgba(230, 70, 50, ${0.12 + Math.min(1, v) * 0.6})`;
-          ctx.fillRect(p.x + 1, p.y + 1, cell - 2, cell - 2);
+          this.wash(p, pad);
           ctx.fillStyle = '#fff';
           ctx.fillText(`${Math.round(v * 100)}`, p.x + cell / 2, p.y + cell * 0.78);
         } else if (o.kind === 'chance') {
@@ -292,14 +297,14 @@ export class Board {
           // Certain squares get a pale wash (green would vanish on the pitch).
           const hue = Math.round(v * 60);
           ctx.fillStyle = v >= 0.999 ? 'rgba(255, 255, 255, 0.16)' : `hsla(${hue}, 80%, 45%, 0.55)`;
-          ctx.fillRect(p.x + 1, p.y + 1, cell - 2, cell - 2);
+          this.wash(p, pad);
           if (v < 0.999) {
             ctx.fillStyle = '#fff';
             ctx.fillText(`${Math.round(v * 100)}`, p.x + cell / 2, p.y + cell * 0.78);
           }
         } else {
           ctx.fillStyle = `rgba(230, 80, 60, ${Math.min(0.65, 0.18 + v * 0.14)})`;
-          ctx.fillRect(p.x + 1, p.y + 1, cell - 2, cell - 2);
+          this.wash(p, pad);
           ctx.fillStyle = '#fff';
           ctx.fillText(String(v), p.x + cell / 2, p.y + cell * 0.78);
         }
@@ -308,7 +313,7 @@ export class Board {
   }
 
   /** Where the selected player can get to, washed by risk: chalk for certain, amber, then red. */
-  private drawReach(reach: { square: Square; chance: number }[]): void {
+  private drawReach(reach: { square: Square; chance: number }[], pad: number): void {
     const { ctx, cell } = this;
     ctx.save();
     ctx.textAlign = 'right';
@@ -317,15 +322,15 @@ export class Board {
     for (const r of reach) {
       const p = this.px(r.square);
       if (r.chance >= 0.999) {
-        ctx.fillStyle = 'rgba(244, 240, 228, 0.16)';
-        ctx.fillRect(p.x + 1, p.y + 1, cell - 2, cell - 2);
+        ctx.fillStyle = pad ? 'rgba(244, 240, 228, 0.16)' : 'rgba(203, 240, 183, 0.085)';
+        this.wash(p, pad);
         continue;
       }
       // Risky squares: darken a touch and mark with a coloured bar and number,
       // so amber never mixes with the grass into brown.
       const tone = r.chance >= 0.67 ? '#f0b43c' : '#ff7a5c';
       ctx.fillStyle = 'rgba(10, 20, 10, 0.22)';
-      ctx.fillRect(p.x + 1, p.y + 1, cell - 2, cell - 2);
+      this.wash(p, pad);
       ctx.fillStyle = tone;
       ctx.fillRect(p.x + 3, p.y + cell - 5, (cell - 6) * Math.max(0.08, r.chance), 2.5);
       ctx.fillText(`${Math.round(r.chance * 100)}`, p.x + cell - 4, p.y + cell - 8);

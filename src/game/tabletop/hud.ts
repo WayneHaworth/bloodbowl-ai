@@ -39,6 +39,7 @@ export function mountHud(table: Table) {
       ${button('clean', 'eye', 'Hide controls (I)', true)}
       ${button('screen', 'screen', 'Fullscreen', true)}
     </div>
+    <ol id="recent" class="log" role="log" aria-label="Recent plays"></ol>
     <div class="table-bar south-west">
       ${button('log', 'book', 'Log')}
       ${button('bench', 'team', 'Dugouts')}

@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu';
 import { uniform } from 'three/tsl';
+import { rollDisplay } from './rolls.ts';
 import { effects } from './effects.ts';
 import { readLook, type Look } from './settings.ts';
 import hall from './hall.webp';
@@ -52,6 +53,12 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
   let pending = false;
   const cam = camera(canvas, refresh);
   const lens = cam.lens;
+  const rolls = rollDisplay(refresh);
+  function projectRoll(at: Square) {
+    const p = centre(format!, at);
+    lens.updateMatrixWorld();
+    return new T.Vector3(p.x, 1, p.z).project(lens);
+  }
   const sun = new T.DirectionalLight(0xffe3bd, 2.44);
   sun.position.set(-8, 12, 5);
   sun.castShadow = true;
@@ -64,6 +71,7 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
   scene.add(sun, rim, new T.HemisphereLight(0xfffaff, 0x9d7e75, .64));
 
   let look = readLook();
+  const grid = uniform(look.grid / 100);
   const wear = uniform(look.wear / 100);
   let report = () => {};
   let film: ReturnType<typeof effects> | undefined;
@@ -77,6 +85,7 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
     rim.color.setHex(0xb5ceff);
     scene.environmentIntensity = look.reflections / 100;
     renderer.toneMappingExposure = look.exposure / 100;
+    grid.value = look.grid / 100;
     wear.value = look.wear / 100;
     lens.fov = look.fov;
     lens.updateProjectionMatrix();
@@ -106,7 +115,7 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
   const motion = movement(figures);
   let holder: T.Object3D | undefined;
   let format: FormatConfig | undefined;
-  let pitch: T.Group | undefined;
+  let pitch: ReturnType<typeof buildPitch> | undefined;
   let previous: BoardView | undefined;
   let labels = true;
   let width = 0, height = 0;
@@ -123,11 +132,17 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
       try {
         const moving = cam.tick(now);
         const busy = motion.tick(now);
+        rolls.position(projectRoll, width, height);
         if (holder) {
           ball.position.copy(holder.position);
           ball.position.y += 1.43;
           possession.position.copy(holder.position);
           possession.position.y += .016;
+        }
+        const pixels = height / (2 * cam.distance() * Math.tan(T.MathUtils.degToRad(lens.fov / 2)));
+        if (pitch) {
+          pitch.grass(figures, ball, look.grass, look.density, pixels);
+          pitch.overlay.position.y = .005 + (look.density ? look.grass * .00088 : 0);
         }
         if (look.effects) {
           try {
@@ -213,9 +228,9 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
       format.endZoneDepth !== f.endZoneDepth || format.setupDepth !== f.setupDepth || format.wideZoneWidth !== f.wideZoneWidth;
     if (changed) {
       format = f;
-      pitch?.removeFromParent();
-      pitch = buildPitch(f, chalk, oak, wear);
-      scene.add(pitch);
+      pitch?.group.removeFromParent();
+      pitch = buildPitch(f, chalk, oak, wear, grid);
+      scene.add(pitch.group);
       const span = Math.hypot(f.length, f.width) / 2 + 1;
       Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span });
       sun.shadow.camera.updateProjectionMatrix();
@@ -305,7 +320,7 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
 
   const backend = renderer.coordinateSystem === T.WebGPUCoordinateSystem ? 'WebGPU' : 'WebGL 2';
   return {
-    draw, cam, setLabels, screenX, backend, cancel, setLook,
+    draw, cam, rolls, setLabels, screenX, backend, cancel, setLook,
     getLook: () => look,
     onFallback: (callback: () => void) => { report = callback; },
   };
