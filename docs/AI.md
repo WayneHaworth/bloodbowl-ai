@@ -40,6 +40,51 @@ One planner owns the whole turn. No per-player AIs.
 **Fair play:** the bot only ever sees `botView(state)`, which hides the dice
 (decision 0012). Lookahead uses odds or the bot's own dice, never the game's.
 
+## Phase 4 design: intentions and orchestrator
+
+**Blitz danger (built):** `src/bot/danger.ts` gives, for any player and
+square, the chance that player is knocked down there during the opponent's
+next turn. Opponents already adjacent may each Block; one other opponent may
+Blitz, arriving by its safest route (rushes and dodges priced) with movement
+to spare for the block, which costs a square. A simulated blitz through the
+engine matches the prediction. This is the number behind "where is the
+carrier safe?" and "is this cage good enough?".
+
+**Intentions.** Named goals a human coach would recognise. Each one reads
+the situation, says how well it fits (a score), and when chosen hands out
+roles and target squares for this turn.
+
+| Situation | Intention | Idea |
+| --- | --- | --- |
+| We have the ball | Score | Carrier can reach the end zone this turn at acceptable odds |
+| We have the ball | Cage and advance | Carrier forward to a low-danger square, corners around it |
+| We have the ball | Stall | Ahead or level late in the half: keep the ball safe, score on the last turn |
+| We have the ball | Pass play | Get the ball to an open receiver (agile teams) |
+| They have the ball | Blitz the carrier | Best blitz on the carrier if the odds are worth it |
+| They have the ball | Cage break | Knock corners down, then blitz |
+| They have the ball | Screen | A spaced line that slows the drive and denies pass lanes |
+| Ball loose | Recover | Secure or pick up, protect the square first if possible |
+| Any | Grind | Free blocks that thin the opposition when the ball is not at stake |
+
+**Orchestrator.** Each turn it measures the situation (possession, carrier
+danger, distance to score, turns left, score difference, players on the
+pitch), scores the intentions, and keeps the current one unless a trigger
+fires or another scores clearly better (a margin, so it does not flip-flop).
+Triggers: possession changes, the carrier goes down, a touchdown becomes
+possible, a new drive or half. Committing for several turns is a large part
+of looking human. The current intention is kept in bot memory and shown in
+the viewer, so a replay explains what the bot was trying to do.
+
+**Roles.** Who does what is chosen by fit and distance (closest suitable
+player takes a cage corner), never by roster number, which is the greedy
+bot's biggest tell.
+
+**Deliverable.** An `intent` bot in the registry: orchestrator plus simple
+per-intention execution (safest-first ordering, routes, danger checks).
+It must beat greedy clearly in the harness. Phase 5 replaces the simple
+execution with a turn planner that weighs whole action sequences by
+expected value.
+
 ## Style layer (Phase 7)
 
 Picks from the core's candidates rather than always taking the top one.

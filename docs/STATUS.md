@@ -2,7 +2,7 @@
 
 Update this file at the end of every session.
 
-**Phase:** 3 done (odds, routes, heat maps, AI view); Phase 4 next
+**Phase:** 4 in progress (blitz danger done; intentions next)
 **Edition:** Third Season (decision 0011)
 **Last updated:** 2026-12-19
 
@@ -53,11 +53,15 @@ Update this file at the end of every session.
   viewer's "AI view" menu overlays move odds, tackle zones, threat, safe
   squares and pass lanes; tap a player to see the board through their eyes.
 
+- Phase 4 started: blitz danger map (`src/bot/danger.ts`), checked against
+  simulated blitzes, shown in the viewer's AI view. Design for intentions and
+  the orchestrator written in docs/AI.md.
+
 ## Next
 
-1. Phase 4: intention vocabulary (cage, screen, blitz the carrier, score,
-   grind, stall) and an orchestrator that commits to an intention for
-   several turns instead of re-deciding from scratch.
+1. Phase 4: build the intentions and orchestrator as designed in
+   docs/AI.md, as an `intent` bot that beats greedy in the harness; show
+   its current intention in the viewer.
 2. Check the `VERIFY` approximations listed in docs/RULES.md.
 3. Deferred rules: fouls, jumping over prone players, stalling, weather,
    remaining kick-off events, Distracted.

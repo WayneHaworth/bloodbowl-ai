@@ -2,7 +2,7 @@
 // It is a referee like the harness: it holds the real game, lets bots see only
 // botView (decision 0012), and records every action as a replay.
 
-import { BOTS, passLanes, routes, safeSquares, tackleZones, threat, type Bot } from '../bot/index.ts';
+import { BOTS, blitzDanger, passLanes, routes, safeSquares, tackleZones, threat, type Bot } from '../bot/index.ts';
 import { TEAM_LISTS, actingSide, botView, legalActions, type Action, type GameState, type Replay, type Side } from '../engine/index.ts';
 import { Board, shortPosition, type Overlay } from './board.ts';
 import { boardClick, buildModel, type UiState } from './controls.ts';
@@ -35,7 +35,8 @@ app.innerHTML = `
       <option value="none">off</option>
       <option value="routes">move odds (selected player)</option>
       <option value="tz">tackle zones</option>
-      <option value="threat">threat next turn</option>
+      <option value="danger">blitz danger (selected player)</option>
+      <option value="threat">threat next turn (rough)</option>
       <option value="safe">safe squares</option>
       <option value="pass">pass lanes (selected player)</option>
     </select></span>
@@ -241,6 +242,11 @@ function buildOverlay(s: GameState, focus: string | null): Overlay | null {
         for (const r of routes(view, p).values()) values[r.square.x]![r.square.y] = r.chance;
       }
       return { kind: 'chance', values };
+    }
+    case 'danger': {
+      // Chance the focus player is knocked down next turn if left on each square.
+      if (!p || p.location !== 'pitch') return { kind: 'danger', values: blank() };
+      return { kind: 'danger', values: blitzDanger(view, p) };
     }
     case 'pass': {
       if (!p || p.location !== 'pitch') return { kind: 'chance', values: blank() };

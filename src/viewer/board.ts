@@ -26,7 +26,8 @@ export interface Highlight {
  */
 export interface Overlay {
   values: number[][];
-  kind: 'chance' | 'count';
+  /** chance: higher is better (green to red). danger: higher is worse. count: small numbers. */
+  kind: 'chance' | 'count' | 'danger';
 }
 
 export interface BoardView {
@@ -230,7 +231,14 @@ export class Board {
         const v = o.values[x]?.[y];
         if (v === undefined || Number.isNaN(v) || (o.kind === 'count' && v === 0)) continue;
         const p = this.px(sq(x, y));
-        if (o.kind === 'chance') {
+        if (o.kind === 'danger') {
+          // Clear when safe, deepening red as the knock-down chance rises.
+          if (v < 0.005) continue;
+          ctx.fillStyle = `rgba(230, 70, 50, ${0.12 + Math.min(1, v) * 0.6})`;
+          ctx.fillRect(p.x + 1, p.y + 1, cell - 2, cell - 2);
+          ctx.fillStyle = '#fff';
+          ctx.fillText(`${Math.round(v * 100)}`, p.x + cell / 2, p.y + cell * 0.78);
+        } else if (o.kind === 'chance') {
           // Red (risky) through amber; certain squares get a pale wash.
           // Certain squares get a pale wash (green would vanish on the pitch).
           const hue = Math.round(v * 60);
