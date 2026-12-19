@@ -33,6 +33,12 @@ import { Session } from './session.ts';
 import './style.css';
 
 type Mode = 'play' | 'watch' | 'replay';
+/**
+ * The Hint button is off until the planner is a coach worth copying: it still
+ * ends turns with players idle (it makes about half the moves gpt_v4 does).
+ * The code stays so it can come back with a stronger planner.
+ */
+const HINTS_ENABLED = false;
 const SPEEDS: Record<string, number> = { slow: 900, normal: 350, fast: 90, instant: 0 };
 
 const app = document.querySelector<HTMLElement>('#app')!;
@@ -78,7 +84,7 @@ app.innerHTML = `
         <div class="hint" id="hint"></div>
         <div class="buttons" id="buttons"></div>
         <div class="tools" id="tools">
-          <button id="hintBtn" class="tool" title="Ask the planner what it would do (H)">${icon('hint')}<span>Hint</span></button>
+          <button id="hintBtn" class="tool" ${HINTS_ENABLED ? '' : 'hidden'} title="Ask the planner what it would do (H)">${icon('hint')}<span>Hint</span></button>
           <button id="undoBtn" class="tool" title="Take back moves that rolled no dice (Z)">${icon('undo')}<span>Undo</span></button>
         </div>
         <div class="coach" id="coach" hidden></div>
@@ -299,7 +305,7 @@ function hideBanner(): void {
 // Coach's hint: the planner, seeing only the bot view, says what it would do.
 
 function askCoach(): void {
-  if (!isHumanTurn() || thinking) return;
+  if (!HINTS_ENABLED || !isHumanTurn() || thinking) return;
   thinking = true;
   $('coach').hidden = false;
   $('coach').innerHTML = `<span class="lbl">Coach</span><p>Thinking about it.</p>`;
@@ -368,7 +374,7 @@ function makeHint(): Coach | null {
     case 'endActivation':
       return { at, action, text: 'Stop here and finish with this player.', chalk: null, rings: [], play: [action] };
     case 'endTurn':
-      return { at, action, text: 'Nothing worth the risk: end the turn.', chalk: null, rings: [], play: [action] };
+      return { at, action, text: 'The coach would end the turn here.', chalk: null, rings: [], play: [action] };
     case 'kick':
       return { at, action, text: 'Kick to the ringed square.', chalk: null, rings: [{ square: action.square, tone: 'plan' }], play: [action] };
     case 'setupAuto':

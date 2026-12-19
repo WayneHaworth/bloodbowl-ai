@@ -24,3 +24,4 @@ gemini-v3, gpt-v4, intent, plus claude-v5).
 - Assist moves with dice-aware blitz squares, plus crowd surfs in the
   imagined outcomes: +0.006 per game against the league (p 0.77). The code
   is not kept; the ideas may return once defence is fixed.
+- The viewer's Hint button is off (HINTS_ENABLED in src/game/main.ts) until the planner stops ending turns with players idle. Wayne saw it suggest ending turn 1 with four players unmoved. Turn it back on once it moves its whole team sensibly.
