@@ -1,0 +1,12 @@
+# Merge log
+
+Every merge into `main` by the overseer (decision 0015). Newest first.
+Verdicts come from `npm run review`: READY (own area, all checks green),
+NEEDS JUDGEMENT (shared or league change, decided by the overseer), and
+self-approved (the overseer's own shared change, open to Wayne's veto).
+
+| Date | Branch | Verdict | What |
+| --- | --- | --- | --- |
+| 2026-12-19 | main (Claude) | self-approved | Merge oversight: review script, rules fingerprint, this log |
+| 2026-12-19 | main (Claude) | self-approved | Gate refuses incomplete baselines; per-AI notes files |
+| 2026-12-19 | main (Claude) | approved by Wayne | One repo for three AIs (decision 0014) |

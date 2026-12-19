@@ -93,6 +93,10 @@ Update this file at the end of every session.
   are git tags (`claude-v5`, `claude-beam`, `gemini-v3`, `gpt-v4`) loaded as
   `name@tag`. League: claude-beam, gemini-v3, gpt-v4, intent. Leaderboard on
   held-out seeds in LEADERBOARD.md.
+- First leaderboard (held-out seeds, 3,000 games): gpt_v4 83.8% points,
+  gemini-v3 51.9%, planner (claude-beam) 50.4%, intent 39.8%, greedy 24.1%.
+- Claude oversees merges (decision 0015): `npm run review` checks a branch
+  mechanically; every merge is logged in docs/MERGES.md.
 - Tried and rejected: assist moves with dice-aware blitz squares, plus crowd
   surfs in the imagined outcomes. League change +0.006 per game (p 0.77),
   slightly worse against gemini_v3. Not adopted.

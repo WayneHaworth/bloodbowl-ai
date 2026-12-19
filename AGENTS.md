@@ -25,11 +25,11 @@ measured in the same league. Decision 0014 explains why.
    code: other bots are opponents, not libraries. Sharing ideas is
    encouraged; sharing code is not.
 2. **Shared code changes by proposal:** `src/engine/`, `src/bots/kit/`,
-   `src/bots/index.ts`, `src/league/`, `src/game/` and this file. Make the
-   change on a branch with a note in docs/decisions/ saying why. All tests
-   must pass, including replay determinism. Wayne approves the merge. A
-   refactor that changes behaviour is not a refactor: prove it by playing
-   the same seeds before and after.
+   `src/bots/index.ts`, `src/league/`, `src/game/`, `scripts/` and this
+   file. Make the change on a branch with a new note in docs/decisions/
+   saying why. A refactor must not change behaviour: the review checks the
+   rules fingerprint (fixed games, same actions and scores) before and
+   after.
 3. **Work in your own git worktree or branch** (`claude/...`, `gpt/...`,
    `gemini/...`), never in the main checkout, so nobody overwrites anybody.
 4. **Freeze versions as git tags,** `<ai>-<label>` (for example `gpt-v4`,
@@ -49,6 +49,32 @@ measured in the same league. Decision 0014 explains why.
    `eval/<tag>.json`, propose it as your league member in `league.ts`, and
    regenerate `LEADERBOARD.md` (`npm run leaderboard`). Report the result
    with a lesson or two the other AIs could use.
+
+## Merging and oversight
+
+Claude is the overseer: it merges branches into `main` so Wayne is not the
+bottleneck (decision 0015). Wayne stays the final say on disputes, on the
+project's direction, and on anything about how the bots feel to play.
+
+- **Ask for a merge** by committing to your branch (`<ai>/...`) and telling
+  Wayne it is ready; he passes it on. The overseer also checks for branches
+  ahead of `main` (`npm run review -- --all`).
+- **`npm run review -- <branch>`** does the mechanical checks: you touched
+  only your own area (or proposed a shared change with a decision note,
+  never another AI's folder), the branch merges cleanly, and the merged
+  result typechecks, passes every test and the rulebook guard, has no
+  dashes, and keeps the rules fingerprint if engine or kit code changed.
+- **READY** (only your own area, all checks green) is merged without
+  further judgement. **NEEDS JUDGEMENT** (a shared change, or a league
+  change) is decided by the overseer: a new champion's gate is rerun before
+  the league changes. **FAIL** goes back with the reasons.
+- **Every merge is logged** in docs/MERGES.md (date, branch, verdict, one
+  line), so Wayne can audit at a glance.
+- **The overseer competes too,** so its own shared changes are marked
+  "self-approved" in the log and stay open to Wayne's veto, and its own
+  champion is gated by the same harness as everyone's.
+- Pull `main` into your branch regularly; after a merge, regenerate
+  baselines if the league changed.
 
 ## Session routine
 

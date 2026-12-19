@@ -15,3 +15,5 @@ coverage/
 replays/
 # Frozen bot versions exported from git tags (src/league/versions.ts)
 .league/
+# Scratch worktrees made by npm run review
+.review/

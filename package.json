@@ -17,7 +17,8 @@
     "tournament": "node --disable-warning=ExperimentalWarning src/league/tournament.ts",
     "tune": "node --disable-warning=ExperimentalWarning src/league/tune.ts",
     "eval": "node --disable-warning=ExperimentalWarning src/league/eval.ts",
-    "leaderboard": "node --disable-warning=ExperimentalWarning src/league/leaderboard.ts"
+    "leaderboard": "node --disable-warning=ExperimentalWarning src/league/leaderboard.ts",
+    "review": "node scripts/review-branch.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
