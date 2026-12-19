@@ -118,7 +118,7 @@ body.immersive {
     background: var(--glass); border-radius: 4px; border: none;
   }
 }
-@media (max-width: 560px) { #tableFps { top: 90px; } }
+@media (max-width: 560px) { #tableFps { top: 48px; left: 132px; } }
 #reveal { display: none; }
 .clean-table #reveal { display: flex; top: 12px; right: 12px; opacity: .32; }
 .clean-table #reveal:hover { opacity: 1; }

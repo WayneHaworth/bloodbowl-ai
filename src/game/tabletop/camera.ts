@@ -125,6 +125,13 @@ export function camera(canvas: HTMLCanvasElement, refresh: () => void) {
       lens.position.add(move);
       controls.update();
     }
+    // Keep enough depth precision to separate the print, backing and
+    // contact shadows even when framing the entire table in portrait.
+    const near = Math.max(.055, (controls.getDistance() - 5) * .06);
+    if (Math.abs(lens.near - near) > .001) {
+      lens.near = near;
+      lens.updateProjectionMatrix();
+    }
     return keys.size > 0 || !!transition;
   }
   return { lens, distance: () => controls.getDistance(), resize, go, bookmark, hasBookmark: !!read(), stop, tick };

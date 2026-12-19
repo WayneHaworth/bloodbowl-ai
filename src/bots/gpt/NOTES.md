@@ -174,5 +174,7 @@ selected on those games.
   position. Clicking the physical POW advanced to choosing a push square.
   Checked camera changes and replay seeking. The optional viewer bundle
   is now about 1.13 MB (315 kB gzip). Reinstall dependencies for review.
-- Next check small-screen readability of close dice and the feel of the
-  initial throw prompt with Wayne. Decision 0018 covers these additions.
+- A 414 x 896 viewport exposed depth fighting between the print and rubber.
+  Adjusting the near plane with orbit distance restored the full mat. Also
+  moved the FPS counter clear of the card and repeated the flick and choice
+  test in portrait. Decision 0018 covers these additions.
