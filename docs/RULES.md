@@ -49,7 +49,17 @@ Sevens regularly (2026-12-19). See decision 0009.
   nothing for Sevens. In Sevens, "receiving half" means everything beyond the
   kicking team's own line of scrimmage: the middle third plus the receiving
   team's third. `isKickTarget` implements this for both formats (in 11s it
-  is exactly the receiving half).
+  is exactly the receiving half). The Third Season Sevens rules (Spike!
+  Journal 22) state the same thing explicitly.
+
+### Do not import from the Third Season Sevens rules
+
+Spike! Journal 22 has a later Sevens ruleset. Several details differ from
+Death Zone 2021 and must not leak in while we are on Second Season: kick
+deviation rolled on two dice keeping the lower, longer throw-ins, a different
+Sevens injury table, flat-cost team re-rolls, a Veteran lineman, and new
+kick-off event and Prayers to Nuffle tables. Revisit only if the edition
+decision (0001) changes.
 
 ### Other Sevens differences to cover later (DZ 91 to 96)
 

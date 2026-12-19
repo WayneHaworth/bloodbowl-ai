@@ -14,6 +14,12 @@ meaning on a Sevens pitch split into thirds.
   team's own line of scrimmage (middle third or receiving third). Landing in
   the kicking team's third or off the pitch is a touchback.
 
+**Supporting source:** the later Sevens rules in Spike! Journal 22 (Third
+Season era) state the kick-off rule explicitly: a ball landing between the
+two lines of scrimmage is fine, and only leaving the pitch or crossing back
+over the kicking team's own line causes a touchback. That publication is the
+other edition, so only this point is taken from it.
+
 **Consequences:** One helper, `isKickTarget`, covers both formats: "not in
 the kicking team's setup area". If a FUMBBL or botbowl Sevens implementation
 turns out to differ, add a note that supersedes this one.
