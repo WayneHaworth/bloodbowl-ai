@@ -2,7 +2,7 @@
 
 Update this file at the end of every session.
 
-**Phase:** 4 in progress (blitz danger done; intentions next)
+**Phase:** 4 done (intent bot); Phase 5 next
 **Edition:** Third Season (decision 0011)
 **Last updated:** 2026-12-19
 
@@ -53,15 +53,22 @@ Update this file at the end of every session.
   viewer's "AI view" menu overlays move odds, tackle zones, threat, safe
   squares and pass lanes; tap a player to see the board through their eyes.
 
-- Phase 4 started: blitz danger map (`src/bot/danger.ts`), checked against
-  simulated blitzes, shown in the viewer's AI view. Design for intentions and
-  the orchestrator written in docs/AI.md.
+- Phase 4: blitz danger map (`src/bot/danger.ts`), checked against
+  simulated blitzes. The `intent` bot (`src/bot/intent/`): six intentions
+  (Score, Stall, Cage and advance, Recover, Blitz the carrier, Screen), an
+  orchestrator that holds an intention for the turn and across turns until a
+  trigger, roles by distance, and risk ordering (safe actions first, then the
+  risky one whose failure costs least). Against greedy over 100 games: 49
+  wins, 34 draws, 17 losses; 20 of 20 against random. About 0.5 s per game.
+  The viewer shows each bot's plan and now defaults to intent.
 
 ## Next
 
-1. Phase 4: build the intentions and orchestrator as designed in
-   docs/AI.md, as an `intent` bot that beats greedy in the harness; show
-   its current intention in the viewer.
+1. Phase 5: a turn planner that weighs whole action sequences by expected
+   value, replacing the intent bot's one-activation-at-a-time choices.
+   Known weak spots to aim at: blitzes cause many turnovers, no pass play
+   beyond passing to score, defence is passive in a mirror (intent vs
+   intent games are mostly 0:0), cage corners are not chosen by fit.
 2. Check the `VERIFY` approximations listed in docs/RULES.md.
 3. Deferred rules: fouls, jumping over prone players, stalling, weather,
    remaining kick-off events, Distracted.
@@ -88,6 +95,9 @@ Update this file at the end of every session.
 - Several kick-off events are logged but not applied (they need player
   moves). Random games run about 0.1 s each, mostly `structuredClone`;
   fine for now, revisit before self-play tuning.
+- The engine does not yet have the Third Season stalling rule, so the Stall
+  intention is not penalised. Weigh it once the rule is in.
+- Bot plans are shown live only; replays do not record them.
 
 ## Phases
 

@@ -55,8 +55,10 @@ a 3D client and two-player online play can sit on top without engine changes.
 
 ```
 src/engine/   rules engine (pure TS, no rendering)
-src/bot/      AI: Bot interface, baseline bots, match runner; later helpers,
-              intentions, planner, style layer
+src/bot/      AI: Bot interface, baseline bots (random, greedy), match runner,
+              routes, heat and danger maps
+src/bot/intent/  the intent bot: situation, plays, intentions, orchestrator
+              (later: planner, style layer)
 src/harness/  Node-only tools (tournament); runs TS directly with node
 src/viewer/   browser viewer (canvas), deployed to Pages
 scripts/      repo tooling (rulebook guard)

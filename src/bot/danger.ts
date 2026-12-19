@@ -37,12 +37,21 @@ import { routes, type Route } from './pathfind.ts';
 
 const RUSH = 5 / 6;
 
+/**
+ * A copy of the board that is safe to move players around on: fresh player
+ * objects, everything else shared. Much cheaper than cloning the whole state,
+ * and enough for route and block-odds questions.
+ */
+export function scratchBoard(view: BotView): BotView {
+  return { ...view, players: view.players.map((q) => ({ ...q, pos: q.pos && { ...q.pos } })) };
+}
+
 /** Chance `victim` is knocked down if left on square `s` (they are moved there hypothetically). */
 export function dangerAt(view: BotView, victim: Player, s: Square, cache?: EnemyRoutes): number {
   if (playerAt(view, s) && playerAt(view, s)!.id !== victim.id) return NaN;
   const routesByEnemy = cache ?? enemyRoutes(view, victim);
   // Work on a scratch copy with the victim moved to s.
-  const scratch = structuredClone(view) as BotView;
+  const scratch = scratchBoard(view);
   const v = scratch.players.find((q) => q.id === victim.id)!;
   v.pos = s;
   v.location = 'pitch';

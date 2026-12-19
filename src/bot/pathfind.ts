@@ -10,7 +10,6 @@ import {
   hasSkill,
   markersOf,
   neighbours,
-  playerAt,
   sequenceChance,
   type BotView,
   type Player,
@@ -42,6 +41,8 @@ interface Label {
   square: Square;
   path: Square[];
   rolls: RollStep[];
+  /** The rolls as a string, for the price cache. */
+  rk: string;
   chance: number;
   dodges: number;
   rushes: number;
@@ -57,31 +58,67 @@ export function routes(view: BotView, p: Player, opts: RouteOptions = {}): Map<s
   const out = new Map<string, Route>();
   if (!p.pos) return out;
 
+  const priced = new Map<string, number>();
+  // Occupied squares and markers, looked up once per search instead of per step.
+  const occupied = new Set<string>();
+  for (const q of view.players) if (q.location === 'pitch' && q.pos && q.id !== p.id) occupied.add(key(q.pos));
+  const zone = new Map<string, { leaving: boolean; tackle: boolean }>();
+  const zoneAt = (s: Square): { leaving: boolean; tackle: boolean } => {
+    const k = key(s);
+    let z = zone.get(k);
+    if (!z) {
+      const markers = markersOf(view, p.side, s);
+      z = { leaving: markers.length > 0, tackle: markers.some((m) => hasSkill(m, 'Tackle')) };
+      zone.set(k, z);
+    }
+    return z;
+  };
+  const price = (rolls: RollStep[], rk: string): number => {
+    let c = priced.get(rk);
+    if (c === undefined) {
+      c = sequenceChance(p, rolls, rerolls);
+      priced.set(rk, c);
+    }
+    return c;
+  };
+
   // Layered search: layer k holds the best label per square after exactly k steps.
-  let layer = new Map<string, Label>([[key(p.pos), { square: p.pos, path: [], rolls: [], chance: 1, dodges: 0, rushes: 0 }]]);
+  let layer = new Map<string, Label>([[key(p.pos), { square: p.pos, path: [], rolls: [], rk: '', chance: 1, dodges: 0, rushes: 0 }]]);
   out.set(key(p.pos), layer.get(key(p.pos))!);
   for (let k = 1; k <= budget; k++) {
     const next = new Map<string, Label>();
+    const rush = k > maLeft;
     for (const label of layer.values()) {
-      const markers = markersOf(view, p.side, label.square);
-      const leavingMarked = markers.length > 0;
-      const tackleNegated = markers.some((m) => hasSkill(m, 'Tackle'));
+      const z = zoneAt(label.square);
       for (const n of neighbours(view.format, label.square)) {
-        if (playerAt(view, n) && !(n.x === p.pos.x && n.y === p.pos.y)) continue;
-        const rolls = [...label.rolls];
-        const rush = k > maLeft;
-        if (rush) rolls.push({ kind: 'rush', mod: 0 });
-        if (leavingMarked) rolls.push({ kind: 'dodge', mod: dodgeMod(view, p, n), tackleNegated });
-        const chance = rolls.length === label.rolls.length ? label.chance : sequenceChance(p, rolls, rerolls);
         const nk = key(n);
+        if (occupied.has(nk)) continue;
+        let rolls = label.rolls;
+        let rk = label.rk;
+        let chance = label.chance;
+        if (rush || z.leaving) {
+          // Many routes share the same rolls in the same order: price each sequence once.
+          rolls = [...label.rolls];
+          if (rush) {
+            rolls.push({ kind: 'rush', mod: 0 });
+            rk += 'r,';
+          }
+          if (z.leaving) {
+            const mod = dodgeMod(view, p, n);
+            rolls.push({ kind: 'dodge', mod, tackleNegated: z.tackle });
+            rk += `d${mod}${z.tackle ? 't' : ''},`;
+          }
+          chance = price(rolls, rk);
+        }
         const old = next.get(nk);
         if (old && old.chance >= chance) continue;
         next.set(nk, {
           square: n,
           path: [...label.path, n],
           rolls,
+          rk,
           chance,
-          dodges: label.dodges + (leavingMarked ? 1 : 0),
+          dodges: label.dodges + (z.leaving ? 1 : 0),
           rushes: label.rushes + (rush ? 1 : 0),
         });
       }

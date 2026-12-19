@@ -11,6 +11,8 @@ export interface Bot {
    * between calls within one game, such as where a player is heading.
    */
   decide(view: BotView, legal: readonly Action[]): Action;
+  /** Optional: what the bot is trying to do right now, in plain words (shown in the viewer). */
+  explain?(): string;
 }
 
 /** Makes a fresh bot for one game. The seed drives the bot's own dice only. */

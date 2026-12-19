@@ -77,3 +77,8 @@ footer { margin-top: 20px; font-size: 0.75rem; color: #7d8287; }
   .panel { flex: none; width: 100%; }
   .log { max-height: 220px; }
 }
+
+.plan {
+  color: #9fb3c8;
+  font-size: 0.9em;
+}

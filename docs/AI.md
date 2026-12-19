@@ -40,7 +40,7 @@ One planner owns the whole turn. No per-player AIs.
 **Fair play:** the bot only ever sees `botView(state)`, which hides the dice
 (decision 0012). Lookahead uses odds or the bot's own dice, never the game's.
 
-## Phase 4 design: intentions and orchestrator
+## Phase 4: intentions and orchestrator (built)
 
 **Blitz danger (built):** `src/bot/danger.ts` gives, for any player and
 square, the chance that player is knocked down there during the opponent's
@@ -79,7 +79,14 @@ the viewer, so a replay explains what the bot was trying to do.
 player takes a cage corner), never by roster number, which is the greedy
 bot's biggest tell.
 
-**Deliverable.** An `intent` bot in the registry: orchestrator plus simple
+**Built.** `src/bot/intent/`: `situation.ts` (what the orchestrator reads),
+`plays.ts` (candidate activations with chance and expected value, in
+"touchdown = 10" units set by hand until Phase 6), `intentions.ts`,
+`orchestrator.ts` and `index.ts` (the bot and its risk ordering). Positioning
+moves are priced without team re-rolls; scoring, pick-ups and blitzes count
+one. Results are in docs/STATUS.md.
+
+**Deliverable (as planned).** An `intent` bot in the registry: orchestrator plus simple
 per-intention execution (safest-first ordering, routes, danger checks).
 It must beat greedy clearly in the harness. Phase 5 replaces the simple
 execution with a turn planner that weighs whole action sequences by

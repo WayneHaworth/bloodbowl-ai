@@ -73,7 +73,8 @@ $<HTMLSelectElement>('awayTeam').innerHTML = teamOptions;
 $<HTMLSelectElement>('awayTeam').value = 'orc';
 for (const id of ['opponent', 'homeBot', 'awayBot']) {
   $<HTMLSelectElement>(id).innerHTML = botOptions;
-  $<HTMLSelectElement>(id).value = 'greedy';
+  // The strongest bot by default, except as the Watch mode benchmark.
+  $<HTMLSelectElement>(id).value = id === 'awayBot' ? 'greedy' : 'intent';
 }
 
 // ---------------------------------------------------------------------------
@@ -272,7 +273,12 @@ function statusLine(s: GameState, live: boolean): string {
   if (!live) return mode === 'replay' ? 'Replay. Use the slider or arrow keys.' : 'Looking back. Press &gt;| to return to the game.';
   const side = actingSide(s);
   if (paused) return 'Paused.';
-  return `${s.teams[side].name} (${session.replay.labels?.[side] ?? side}) to act.`;
+  const plans = (['home', 'away'] as const)
+    .map((sd) => ({ sd, plan: bots[sd]?.explain?.() }))
+    .filter((x) => x.plan)
+    .map((x) => `<br><span class="plan">${s.teams[x.sd].name} plan: ${x.plan}</span>`)
+    .join('');
+  return `${s.teams[side].name} (${session.replay.labels?.[side] ?? side}) to act.${plans}`;
 }
 
 function renderDugouts(s: GameState, pickable: string[]): void {
