@@ -9,6 +9,11 @@ A Blood Bowl AI that plays at average club-player strength in a human-looking
 way. Wayne plays against it, watches bot vs bot replays, and judges what looks
 robotic. The AI writes the code.
 
+End goal: a three.js / WebGPU game on top of the engine, for matches against
+the AI and against Wayne's brother (a regular Sevens player). Keep the engine
+renderer-agnostic and every game reproducible from seed plus action list, so
+a 3D client and two-player online play can sit on top without engine changes.
+
 ## Session routine
 
 1. Read [docs/STATUS.md](docs/STATUS.md): current phase, what is next, known issues.

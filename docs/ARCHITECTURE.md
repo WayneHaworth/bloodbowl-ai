@@ -49,6 +49,16 @@ See [AI.md](AI.md). Only uses the engine's public API.
 Vite app, 2D canvas, deployed to GitHub Pages from `main`. Modes (Phase 2):
 play vs bot, watch bot vs bot, replay scrubber. Must work on a phone.
 
+## Future clients
+
+- **3D game (three.js / WebGPU):** another client of the engine, like the
+  viewer. The 2D canvas viewer stays as the debug, overlay and replay tool.
+- **Two-player play:** hot-seat works on one engine instance. Online play
+  sends actions only; both sides run the same engine from the same seed
+  (lockstep), so the engine must stay fully deterministic. If cheating ever
+  matters, move dice rolling to a host or server; the action log format does
+  not change.
+
 ## Tooling
 
 - Vitest for tests, `tsc --noEmit` for types.
