@@ -143,7 +143,7 @@ canvas { display: block; border-radius: 4px; touch-action: manipulation; box-sha
 .act.suggested::after { content: 'Coach'; font-size: 0.58rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--amber); }
 .act .icon { flex: none; }
 .tools { display: flex; gap: 6px; padding-top: 8px; border-top: 1px solid var(--faint); }
-.tools[hidden] { display: none; }
+.tools[hidden], .tool[hidden] { display: none; }
 .tool { display: inline-flex; align-items: center; gap: 6px; font-size: 0.72rem; font-weight: 650; letter-spacing: 0.1em; text-transform: uppercase; background: transparent; }
 .coach { padding: 10px 12px; border-left: 2px solid var(--amber); display: flex; flex-direction: column; gap: 6px; background: rgba(233, 176, 74, 0.06); }
 .coach[hidden] { display: none; }
