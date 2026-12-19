@@ -457,9 +457,11 @@ function previewAt(s: GameState, legal: readonly Action[], sq: Square | null): P
       (act?.kind === 'blitz' && act.blitzTarget === at.id) ||
       (!act && legal.some((a) => a.type === 'activate' && a.playerId === me.id && (a.kind === 'block' || a.kind === 'blitz') && a.target === at.id));
     if (!asTarget) return null;
-    const head = `<div class="pv-head"><span class="lbl">${act?.kind === 'blitz' || ui.targeting === 'blitz' ? 'Blitz' : 'Block'} ${shortPosition(at.position)} ${at.id}</span></div>`;
+    const blitz = act?.kind === 'blitz' || ui.targeting === 'blitz' || distance(me.pos, at.pos) !== 1;
+    const head = `<div class="pv-head"><span class="lbl">${blitz ? 'Blitz' : 'Block'} ${shortPosition(at.position)} ${at.id}</span></div>`;
     if (distance(me.pos, at.pos) !== 1) {
-      return { subject: me, html: `${head}<p class="note">Move next to them first. The dice depend on where you block from, and the block costs one square.</p>`, chalk: null, rings: [{ square: at.pos, tone: 'target' }] };
+      const approach = act ? 'Move next to them first.' : ui.targeting === 'blitz' ? 'Choose this target, then move next to them.' : 'Choose Blitz, declare this target, then move next to them.';
+      return { subject: me, html: `${head}<p class="note">${approach} The dice depend on where you block from, and the block costs one square.</p>`, chalk: null, rings: [{ square: at.pos, tone: 'target' }] };
     }
     const b = blockPreview(s, me, at);
     const o = b.odds;
@@ -508,7 +510,9 @@ function render(): void {
   renderBoard();
   $('sheet').innerHTML = sheet(s);
   $('turnbox').dataset['side'] = s.phase === 'turn' ? actingSide(s) : '';
-  $('hint').innerHTML = model ? model.hint : statusLine(s, live);
+  $('hint').innerHTML = table && model && s.phase === 'setup'
+    ? 'Drag your figures from the tray or take the default formation.'
+    : model ? model.hint : statusLine(s, live);
   renderButtons(model?.buttons ?? []);
   renderTools(humanTurn);
   renderDugouts(s, model?.pickable ?? []);
@@ -527,7 +531,7 @@ function renderBoard(): void {
   const humanTurn = live && isHumanTurn();
   const legal = humanTurn ? legalActions(s) : [];
   const frame = document.querySelector<HTMLElement>('.board-wrap')!;
-  const maxHeight = Math.max(300, window.innerHeight - 190);
+  const maxHeight = table ? frame.clientHeight : Math.max(300, window.innerHeight - 190);
   if (!table) board.layout(s.format, frame.clientWidth, maxHeight);
 
   const armedSq = ui.armed ? (([x, y]) => ({ x: x!, y: y! }))(ui.armed.split(',').map(Number)) : null;
@@ -580,7 +584,15 @@ function renderCard(s: GameState, pv: Preview | null): void {
   el.dataset['side'] = subject.side;
   el.dataset['at'] = cardSide;
   el.hidden = false;
-  const p = subject;
+  const active = table && isHumanTurn() && !s.prompt && s.phase === 'turn' ? mover(s) : null;
+  const compare = active?.pos && hovered && hovered.side !== active.side;
+  const other = compare ? hovered : null;
+  el.classList.toggle('versus', !!other);
+  el.innerHTML = `<div class="lineup">${playerCard(s, compare ? active : subject, !!other)}${other ? playerCard(s, other, true) : ''}</div>
+    ${pv ? `<div class="pv">${pv.html}</div>` : ''}`;
+}
+
+function playerCard(s: GameState, p: Player, compare: boolean): string {
   const stat = (label: string, v: string): string => `<div class="stat"><span class="lbl">${label}</span><b>${v}</b></div>`;
   const status: string[] = [];
   if (p.stance === 'prone') status.push(`<div class="tag">${icon('down', 14)}Prone</div>`);
@@ -591,12 +603,15 @@ function renderCard(s: GameState, pv: Preview | null): void {
   const skills = p.skills.length
     ? `<ul class="skills">${p.skills.map((k) => `<li><b>${SKILL_HELP[k].name}</b> ${SKILL_HELP[k].help}</li>`).join('')}</ul>`
     : '';
-  el.innerHTML = `
+  const sculpt = p.keywords.includes('Orc') ? (p.keywords.includes('Blitzer') ? 'foreman' : 'hook-runner')
+    : (p.keywords.includes('Blitzer') ? 'sergeant' : 'rifleman');
+  return `<section class="profile" data-side="${p.side}">
     <div class="card-head"><h3>${shortPosition(p.position)} ${p.id}</h3><span>${p.position}</span></div>
+    ${table ? `<div class="portrait" data-sculpt="${sculpt}"><strong>${p.id.slice(1)}</strong></div>` : ''}
     <div class="stats">${stat('MA', String(p.ma + p.maMod))}${stat('ST', String(p.st))}${stat('AG', `${p.ag}+`)}${stat('PA', p.pa ? `${p.pa}+` : '-')}${stat('AV', `${p.av + p.avMod}+`)}</div>
     ${status.length ? `<div class="tags">${status.join('')}</div>` : ''}
-    ${skills}
-    ${pv ? `<div class="pv">${pv.html}</div>` : ''}`;
+    ${compare ? `<div class="traits">${p.skills.map(k => SKILL_HELP[k].name).join(' / ') || 'No skills'}</div>` : skills}
+  </section>`;
 }
 
 function renderButtons(list: Button[]): void {
@@ -829,10 +844,14 @@ function canLift(sq: Square | string) {
 
 const toggle = $<HTMLButtonElement>('toggle3d');
 let cached: Table | undefined;
+let mount: typeof import('./tabletop/hud.ts').mountHud;
+let unmount: (() => void) | undefined;
 function showTable(next?: Table) {
   table?.cancel();
   table?.cam.stop();
+  unmount?.();
   table = next;
+  unmount = next ? mount(next) : undefined;
   hover = null;
   board.canvas.hidden = !!table;
   canvas3d.hidden = !table;
@@ -840,7 +859,7 @@ function showTable(next?: Table) {
   toggle.setAttribute('aria-pressed', String(!!table));
   $('tableStatus').textContent = table ? table.backend + ' / WASD to pan. Drag a figure to move, grass to orbit. Scroll or pinch to zoom.' : '';
   if (table?.cam.hasBookmark) $<HTMLButtonElement>('savedView').disabled = false;
-  renderBoard();
+  render();
 }
 function failed(error: unknown) {
   console.error(error);
@@ -853,7 +872,9 @@ toggle.onclick = async () => {
   toggle.disabled = true;
   $('tableStatus').textContent = 'Setting up the table...';
   try {
-    cached ??= await (await import('./tabletop/table.ts')).createTable(canvas3d, failed, {
+    const module = await import('./tabletop/table.ts');
+    mount = module.mountHud;
+    cached ??= await module.createTable(canvas3d, failed, {
       point, tap, canLift,
       select(id) {
         if (ui.selected !== id) ui = { selected: id, targeting: null };

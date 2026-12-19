@@ -1,13 +1,13 @@
 import * as T from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { FormatConfig } from '../../engine/index.ts';
-import hall from './hall.webp';
 import oak from './oak.webp';
 
 // The original Foundry hall and oak canvases are baked as WebP. Keep the
 // distant hall out of the reflection map so metal can catch bright windows.
 export async function room(renderer: T.WebGPURenderer, canvas: HTMLCanvasElement, scene: T.Scene) {
-  canvas.style.background = `radial-gradient(ellipse at 30% 0%, #f8dfbb40, #7595b519 65%, #0b142417), url("${hall}") center top / cover`;
+  canvas.style.backgroundSize = 'cover';
+  canvas.style.backgroundPosition = 'center top';
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = .96;
   const studio = new T.Scene();

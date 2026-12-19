@@ -15,10 +15,10 @@ export function framing(f: FormatConfig, aspect: number, fov: number, overhead: 
   const vertical = aspect < 1;
   const halfWidth = vertical ? f.width / 2 + 2.2 : f.length / 2 + .75;
   const depth = vertical ? f.length / 2 + .75 : f.width / 2 + 2.2;
-  const angle = overhead ? Math.PI / 2 - .0001 : vertical ? 1.22 : .99;
+  const angle = overhead ? Math.PI / 2 - .0001 : vertical ? 1.16 : .60;
   const distance = Math.min(depth, f.width / 2 + .75) * Math.cos(angle) +
     Math.max(halfWidth / aspect, depth * Math.sin(angle)) / Math.tan(fov / 2) + (vertical ? 1.6 : .65);
-  return { vertical, distance, angle };
+  return { vertical, distance: overhead ? distance * 1.12 : distance * (vertical ? 1.1 : 1.025), angle };
 }
 
 export function tray(f: FormatConfig, home: boolean) {

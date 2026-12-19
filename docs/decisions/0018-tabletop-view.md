@@ -41,7 +41,23 @@ retain their original equipment. Review these temporary models before a
 public deployment. Dedicated sports sculpts can replace them via pieces.ts.
 The pieces assume 32 mm bases, local +Y up and +Z forward.
 
-The room has a fixed backdrop with baked haze. This first pass omits
-Foundry's moving atmosphere, time of day and lens postprocessing. The
-two views share the existing HUD and replay format. Engine, bot and
-league files are outside this proposal.
+## Immersive view
+
+The table fills the viewport. The Match, Camera, Log, Dugouts and Timeline
+drawers host the same DOM nodes as the flat view, preserving input listeners,
+options and replay position. The bottom action bar uses the same legal action
+model. Select a player and hover an opponent to compare the Foundry portraits
+and live stats. Only the existing preview supplies block odds. Press I to hide
+the UI, or use the eye icon. The fullscreen button depends on browser support.
+
+Lighting offers Foundry, Daylight and Dusk presets. The application stores
+validated slider values locally. The TSL pipeline combines depth-based
+ambient occlusion, bloom, a focus plane at the orbit target plus an offset,
+haze, saturation and vignette. Turn off Lens & shading to skip these passes.
+The dust is a separate overlay that respects reduced motion. The room uses
+a baked image and a reflection probe. No real-time mirror, volumetric smoke
+or time-of-day simulation. The spare dice are scenery, independent of rolls.
+
+The model portraits are the original Foundry thumbnail PNGs supplied with
+the matching GLBs. The tabletop UI and the renderer are loaded together on
+demand. Keep the 2D view available for lower power hardware.

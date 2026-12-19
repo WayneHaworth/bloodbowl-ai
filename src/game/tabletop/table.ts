@@ -1,4 +1,8 @@
 import * as T from 'three/webgpu';
+import { uniform } from 'three/tsl';
+import { effects } from './effects.ts';
+import { readLook, type Look } from './settings.ts';
+import hall from './hall.webp';
 import { camera } from './camera.ts';
 import { room } from './room.ts';
 import type { FormatConfig, Player, Square } from '../../engine/index.ts';
@@ -8,6 +12,7 @@ import { football, loadPieces } from './pieces.ts';
 import { bindHand, type TableInput } from './hand.ts';
 import { movement } from './motion.ts';
 import { buildPitch } from './pitch.ts';
+export { mountHud } from './hud.ts';
 
 function badge(text: string, colour: string) {
   const c = document.createElement('canvas');
@@ -58,6 +63,27 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
   rim.position.set(5, 4, -8);
   scene.add(sun, rim, new T.HemisphereLight(0xfffaff, 0x9d7e75, .64));
 
+  let look = readLook();
+  const wear = uniform(look.wear / 100);
+  let report = () => {};
+  let film: ReturnType<typeof effects> | undefined;
+  function setLook(next: Look) {
+    look = next;
+    const warmth = look.warmth / 100;
+    const angle = T.MathUtils.degToRad(look.angle);
+    sun.position.set(12 * Math.sin(angle), 14 - warmth * 8, 12 * Math.cos(angle));
+    sun.color.setHex(0xc3e2ff).lerp(new T.Color(0xffbc70), warmth);
+    sun.intensity = 3.2;
+    rim.color.setHex(0xb5ceff);
+    scene.environmentIntensity = look.reflections / 100;
+    renderer.toneMappingExposure = look.exposure / 100;
+    wear.value = look.wear / 100;
+    lens.fov = look.fov;
+    lens.updateProjectionMatrix();
+    canvas.style.backgroundImage = `radial-gradient(ellipse at 27% 0%, rgba(255,222,170,${.10 + look.haze / 195}), rgba(98,132,171,${look.haze / 500}) 67%, #080b1538), url("${hall}")`;
+    refresh();
+  }
+
   const guides = new Board(document.createElement('canvas'));
   const chalk = new T.CanvasTexture(guides.canvas);
   chalk.colorSpace = T.SRGBColorSpace;
@@ -85,6 +111,7 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
   let labels = true;
   let width = 0, height = 0;
 
+  setLook(look);
 
   // Sleeping between input events is important for the bot's thinking time.
   function refresh() {
@@ -102,7 +129,18 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
           possession.position.copy(holder.position);
           possession.position.y += .016;
         }
-        renderer.render(scene, lens);
+        if (look.effects) {
+          try {
+            film ??= effects(renderer, scene, lens);
+            film(look, cam.distance());
+          } catch (error) {
+            console.warn('Using direct lighting', error);
+            look = { ...look, effects: false };
+            report();
+            renderer.setRenderTarget(null);
+            renderer.render(scene, lens);
+          }
+        } else renderer.render(scene, lens);
         if (busy || moving) refresh();
       } catch (error) {
         onFailure(error);
@@ -176,7 +214,7 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
     if (changed) {
       format = f;
       pitch?.removeFromParent();
-      pitch = buildPitch(f, chalk, oak);
+      pitch = buildPitch(f, chalk, oak, wear);
       scene.add(pitch);
       const span = Math.hypot(f.length, f.width) / 2 + 1;
       Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span });
@@ -266,5 +304,9 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
   });
 
   const backend = renderer.coordinateSystem === T.WebGPUCoordinateSystem ? 'WebGPU' : 'WebGL 2';
-  return { draw, cam, setLabels, screenX, backend, cancel };
+  return {
+    draw, cam, setLabels, screenX, backend, cancel, setLook,
+    getLook: () => look,
+    onFallback: (callback: () => void) => { report = callback; },
+  };
 }

@@ -127,5 +127,5 @@ export function camera(canvas: HTMLCanvasElement, refresh: () => void) {
     }
     return keys.size > 0 || !!transition;
   }
-  return { lens, resize, go, bookmark, hasBookmark: !!read(), stop, tick };
+  return { lens, distance: () => controls.getDistance(), resize, go, bookmark, hasBookmark: !!read(), stop, tick };
 }

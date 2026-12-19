@@ -108,3 +108,19 @@ selected on those games.
 - Next, check the hand feel with Wayne, especially in crowded positions.
   Low angles can hide squares. Overhead restores a clear picking view.
   Future work includes dedicated teams and richer ball and knockdown motion.
+
+### Full viewport and lighting
+
+- The viewport now hosts a floating scoreboard, bottom actions and drawers.
+  Press I to hide or restore the controls. Match holds the game mode and
+  opponents. The Lighting panel has 14 sliders, three presets, a switch for
+  the effects pipeline and browser-local storage.
+- Player comparisons use Foundry portraits. Select a player, then hover
+  an opponent. Distant blitz previews now explain the declaration step.
+- Verified the UI at desktop and phone dimensions. Checked two cards, the
+  Blitz message, toggling the UI, changing lighting presets, reloading with
+  saved preferences and switching between views in Chrome. WebGPU also
+  rendered in Codex. Typecheck, production build and 110 tests passed.
+- Vite flags the optional 993 kB bundle (272 kB gzip). Check low end GPUs
+  separately. Spare dice are cosmetic. Dust is a screen layer and the
+  probe is static. Review this as part of decision 0018.

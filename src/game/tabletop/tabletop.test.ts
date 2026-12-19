@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ELEVENS, SEVENS } from '../../engine/index.ts';
 import { centre, framing, square, tray } from './coordinates.ts';
+import { dials, parseLook, presets, ranges } from './settings.ts';
 import { bindHand } from './hand.ts';
 
 describe.each([SEVENS, ELEVENS])('$name tabletop', f => {
@@ -84,6 +85,27 @@ describe('tabletop gestures', () => {
       g.emit('pointerup', 20);
       expect(g.release).toHaveBeenCalledOnce();
       expect(g.tap).not.toHaveBeenCalled();
+    }
+  });
+});
+
+
+describe('lighting controls', () => {
+  it('recovers valid preferences and rejects missing or corrupted controls', () => {
+    expect(parseLook(null)).toEqual(presets.Foundry);
+    expect(parseLook({ blur: null, angle: NaN, effects: 0 })).toEqual(presets.Foundry);
+    expect(parseLook({ wear: 700, focus: -500, effects: false })).toMatchObject({
+      wear: 100, focus: -100, effects: false,
+    });
+  });
+
+  it('round trips the lighting presets with every dial in range', () => {
+    for (const look of Object.values(presets)) {
+      expect(parseLook(JSON.parse(JSON.stringify(look)))).toEqual(look);
+      for (const key of dials) {
+        expect(look[key]).toBeGreaterThanOrEqual(ranges[key][1]);
+        expect(look[key]).toBeLessThanOrEqual(ranges[key][2]);
+      }
     }
   });
 });

@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu';
-import { mix, texture, uv, vec2 } from 'three/tsl';
+import { mix, texture, uv, vec2, vec3 } from 'three/tsl';
+import { props } from './props.ts';
 import { furniture } from './room.ts';
 import { tray } from './coordinates.ts';
 import type { FormatConfig } from '../../engine/index.ts';
@@ -123,7 +124,7 @@ function flock(): T.DataTexture {
   return map;
 }
 
-export function buildPitch(f: FormatConfig, guides: T.CanvasTexture, oak: T.Texture): T.Group {
+export function buildPitch(f: FormatConfig, guides: T.CanvasTexture, oak: T.Texture, wear: T.UniformNode<'float'>): T.Group {
   const group = new T.Group();
   const { length: w, width: h } = f;
   const turf = grass(f);
@@ -133,7 +134,13 @@ export function buildPitch(f: FormatConfig, guides: T.CanvasTexture, oak: T.Text
   const fibres = texture(grain, squares.mul(.48)).r.mul(.69).add(.68);
   const patches = texture(grain, squares.mul(.012)).r.mul(.36).add(.8);
   const chalk = texture(guides);
-  surface.colorNode = mix(texture(turf).rgb.mul(fibres).mul(patches), chalk.rgb, chalk.a);
+  // Break up grass and chalk alike. Keep projected guides above the wear.
+  const clumps = texture(grain, squares.mul(.049)).r;
+  const dirt = patches.sub(.8).mul(2.4).add(clumps.mul(.32)).add(fibres.mul(.16));
+  const worn = dirt.smoothstep(.37, 1.04).mul(wear);
+  const earth = mix(vec3(.115, .062, .027), vec3(.26, .17, .064), clumps);
+  const dye = mix(texture(turf).rgb, earth, worn);
+  surface.colorNode = mix(dye.mul(fibres).mul(patches), chalk.rgb, chalk.a);
   const field = new T.Mesh(new T.PlaneGeometry(w, h), surface);
   field.rotation.x = -Math.PI / 2;
   field.receiveShadow = true;
@@ -183,7 +190,7 @@ export function buildPitch(f: FormatConfig, guides: T.CanvasTexture, oak: T.Text
       group.add(slot);
     }
   }
-  group.add(furniture(f, oak));
+  group.add(furniture(f, oak), props(f));
   group.addEventListener('removed', () => {
     turf.dispose();
     grain.dispose();
