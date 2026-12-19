@@ -27,6 +27,17 @@ Until a Third Season core rulebook is in `reference/`, 2025 core rules can
 only be checked against an unofficial online transcription. Rows checked that
 way say so. Any value still taken from the 2020 books is marked `verify`.
 
+Reliability check (2026-12-19): the transcription site (Blood Bowl Base) also
+hosts the 2020 rules. Its 2020 figures matched the local 2020 book on every
+point checked: kick deviation dice, rush target, block dice counts and who
+chooses, pass range modifiers, armour, the injury table and the casualty
+table. Its 2025 pages are therefore a reasonable working reference until an
+official Third Season book is available. Known differences it shows for 2025
+include: Secure the Ball action, one Blitz per turn, the Distracted state, a
+five-step pre-game with no Prayers to Nuffle step, three pass accuracy results
+(no Wildly Inaccurate), more exclusions on team re-rolls, and changed casualty
+bands (to confirm against the full table).
+
 ## Format
 
 | Item | Sevens | 11s | Page | Status |
