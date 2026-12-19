@@ -12,7 +12,8 @@
 // league margin with p < 0.05, and must not get significantly worse against
 // any single opponent. (Beating each opponent outright is reported, but is
 // a goal, not the gate: nothing could pass while a stronger bot is in the
-// league.)
+// league.) The baseline must cover every pair this run plays: if the league
+// changed since it was saved, the gate fails and says how to regenerate it.
 //
 // Bots are live names or name@tag (frozen versions, see versions.ts). The
 // default opponents are the league in league.ts.
@@ -102,6 +103,16 @@ function line(name: string, s: Summary): string {
   return `${name.padEnd(22)} ${String(s.games).padStart(5)}  ${`${s.w}/${s.d}/${s.l}`.padEnd(13)} ${pts.padStart(6)}  ${s.tdFor.toFixed(2)} v ${s.tdAgainst.toFixed(2)}  ${m.padEnd(18)} z ${s.z.toFixed(2).padStart(6)}  p ${s.p < 0.0001 ? '<0.0001' : s.p.toFixed(4)}`;
 }
 
+/** A saved run (--out), used as a baseline (--baseline). */
+interface Saved {
+  a: string;
+  league?: string[];
+  pairsPerMatchup?: number;
+  seed?: number;
+  matchups?: string[];
+  pairs: Record<string, number>;
+}
+
 const opponents = args.b.split(',');
 if (Number(args.seed) >= HOLDOUT_SEED) throw new Error('Those are the held-out leaderboard seeds: develop and gate on the dev seeds');
 const pairs = Number(args.pairs);
@@ -182,11 +193,21 @@ console.log(`\nAgainst the league: ${overall.z > 1.96 ? 'significantly ahead' : 
 
 if (args.out) {
   mkdirSync(dirname(args.out), { recursive: true });
-  writeFileSync(args.out, JSON.stringify({ a: args.a, pairs: pairsByKey }) + '\n');
+  const saved: Saved = { a: args.a, league: opponents, pairsPerMatchup: pairs, seed: firstSeed, matchups: races.map(([r1, r2]) => `${r1}-vs-${r2}`), pairs: pairsByKey };
+  writeFileSync(args.out, JSON.stringify(saved) + '\n');
 }
 
 if (args.baseline) {
-  const base = JSON.parse(readFileSync(args.baseline, 'utf8')) as { a: string; pairs: Record<string, number> };
+  const base = JSON.parse(readFileSync(args.baseline, 'utf8')) as Saved;
+  // Refuse a comparison that would quietly leave pairs out: the baseline
+  // must hold every pair this run played (each opponent, matchup and seed).
+  const missing = new Map<string, number>();
+  for (const k of Object.keys(pairsByKey)) if (!(k in base.pairs)) missing.set(k.split('|')[0]!, (missing.get(k.split('|')[0]!) ?? 0) + 1);
+  if (missing.size) {
+    console.log(`\nGate: FAIL (incomplete baseline). ${args.baseline} is missing ${[...missing].map(([o, n]) => `${n} pairs against ${o}`).join(', ')}.`);
+    console.log(`Regenerate it with the same league, pairs and seed: npm run eval -- --a ${base.a} --b ${opponents.join(',')} --pairs ${pairs} --seed ${firstSeed} --out ${args.baseline}`);
+    process.exit(1);
+  }
   /** Improvement per game, pair by pair on shared seeds. */
   const diff = (filter: (k: string) => boolean): { d: number; se: number; z: number; n: number } => {
     const xs: number[] = [];

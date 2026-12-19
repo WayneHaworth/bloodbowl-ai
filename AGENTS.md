@@ -41,7 +41,10 @@ measured in the same league. Decision 0014 explains why.
    (`--baseline eval/<tag>.json`), it improves the margin against the whole
    league with p < 0.05 and is significantly worse against no single
    opponent. Gate on the dev seeds; the held-out seeds are for the
-   leaderboard only (`src/league/league.ts`).
+   leaderboard only (`src/league/league.ts`). The gate refuses a baseline
+   that does not cover every pair the run plays, so whenever the league
+   changes, regenerate your baseline (the failure message gives the
+   command).
 6. **When you freeze a new champion:** tag it, save its run as
    `eval/<tag>.json`, propose it as your league member in `league.ts`, and
    regenerate `LEADERBOARD.md` (`npm run leaderboard`). Report the result
@@ -49,12 +52,15 @@ measured in the same league. Decision 0014 explains why.
 
 ## Session routine
 
-1. Read [docs/STATUS.md](docs/STATUS.md): current phase, what is next, known issues.
+1. Read [docs/STATUS.md](docs/STATUS.md) (shared status) and your own
+   `src/bots/<ai>/NOTES.md`.
 2. Check the relevant doc: [ARCHITECTURE](docs/ARCHITECTURE.md), [AI](docs/AI.md), [RULES](docs/RULES.md).
 3. Work in small, tested steps. `npm test` must pass before every commit.
-4. Before you finish: update docs/STATUS.md (done, next, known issues). Add a
-   note to docs/decisions/ for any decision a future session should not
-   re-litigate.
+4. Before you finish: update your own notes, `src/bots/<ai>/NOTES.md`
+   (done, next, known issues, lessons). `docs/STATUS.md` is the shared
+   project status and changes only when work merges to `main`, so parallel
+   branches do not collide on it. Add a note to docs/decisions/ for any
+   decision a future session should not re-litigate.
 5. Push to `main` deploys the viewer to GitHub Pages. CI runs tests and the
    rulebook guard on every push.
 
