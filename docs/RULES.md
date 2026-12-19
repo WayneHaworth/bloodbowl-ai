@@ -94,40 +94,80 @@ and the Sevens kick-off event, Prayers to Nuffle and Argue the Call tables.
 Team drafting limits and the inducement list. Leagues and advancement are out
 of scope.
 
-## Game sequence
+## Engine coverage (Phase 1)
 
-| Rule | Summary | Page | Status |
+Summaries are our own words. Pages cite the local snapshot as
+`Site: <page> / <section>`. Status: **done** (implemented and tested),
+**partial**, **verify** (implemented on our best reading, needs checking),
+**deferred** (not in Phase 1).
+
+### Game sequence
+
+| Rule | Summary | Source | Status |
 | --- | --- | --- | --- |
-| Setup | | | todo |
-| Kick-off and kick-off table | | | todo |
-| Turn structure and turnovers | | | todo |
-| Touchdowns, half time, game end | | | todo |
+| Setup | Kicking team sets up first. Up to 7 players (Sevens) in your own area, end zone allowed; at most 1 per wide zone; at least 3 on the line of scrimmage; nobody in no man's land. `autoSetup` gives a default formation. | Site: the_game_of_blood_bowl / Setup; S22 | done |
+| Kick-off | Kicker picks any square beyond their own line. Deviation: lower of 2D6 squares (Sevens) in a D8 direction. Leaving the pitch or landing in the kicking team's area gives a touchback: the receiver hands the ball to a Standing player, or places it if none. | Site: the_game_of_blood_bowl / Kick-off | done |
+| Kick-off events | Sevens table on 2D6, resolved before the ball lands. Applied: Time-out, Cheering Fans, Brilliant Coaching, Changing Weather (as Perfect Conditions: ball scatters 3 times), Dodgy Snack, Pitch Invasion. Logged only: Get the Ref, Alert Defence, High Kick, Quick Snap, Charge. | S22 | partial |
+| Rounds and turns | The team that received at the start of the half takes the first turn of each round; 6 turns per team per half in Sevens. A turnover or ending the turn passes play over. Stunned players who started the turn Stunned roll over to Prone at its end. | Site: the_game_of_blood_bowl / Turns | done |
+| Touchdowns | A Standing carrier in the opposing end zone scores at once, ending the turn. The scorer kicks the next drive. Scoring in the opponent's turn makes the scorer skip their next turn. | Site: the_game_of_blood_bowl / Touchdowns | done |
+| Drive, half and game end | KO'd players recover on 4+ after each drive. Team re-rolls reset at half time; the first receiver kicks the second half. | Site: the_game_of_blood_bowl / Half time | done |
+| Stalling (Crowd Takes Action) | | Site: the_game_of_blood_bowl | deferred |
+| Weather, Prayers to Nuffle, inducements | | S22 | deferred |
 
-## Actions
+### Actions
 
-| Rule | Summary | Page | Status |
+| Rule | Summary | Source | Status |
 | --- | --- | --- | --- |
-| Move, dodge, going for it | | | todo |
-| Block and block dice | | | todo |
-| Blitz | | | todo |
-| Pick-up, pass, catch, hand-off | | | todo |
-| Foul | | | todo |
-| Armour, injury, casualties | | | todo |
-| Rerolls (team and skill) | | | todo |
+| Move, stand up | Standing up costs 3 MA; MA 2 or less needs a 4+ instead. | Site: actions / Move | done |
+| Dodge | Leaving a square where you are marked needs an Agility test, -1 per opponent marking the destination. Failure: Falls Over, turnover. | Site: actions / Dodging | done |
+| Rush | Up to 2 extra squares, each on 2+, rolled before any dodge. | Site: actions / Rush | done |
+| Pick-up | Agility test, -1 per marker; failure bounces the ball and is a turnover. | Site: actions / Picking up | done |
+| Secure the Ball | Once per turn, only when no Standing opponent is within 2 squares of the ball. Move onto the ball, then 2+ to pick it up; Sure Hands does not apply; the activation ends. Ending without the ball is a turnover. | Site: actions / Secure the Ball | done |
+| Block | Assists from team-mates who mark the target and are not marked by anyone else (Guard ignores that). 1, 2 or 3 dice by strength; the stronger side chooses. | Site: actions / Block | done |
+| Pushes | Attacker picks among the push squares; empty squares first. Chain pushes resolve from the far end. Crowd: injury roll, Stunned goes to reserves, carrier causes a throw-in, own player is a turnover. Follow-up is chosen before armour. | Site: actions / Push back | verify |
+| Blitz | Once per turn, target declared; the block costs 1 MA and may use a rush. | Site: actions / Blitz | done |
+| Pass | PA test: Quick 0, Short -1, Long -2, Bomb -3, -1 per marker. Accurate on success; Inaccurate scatters 3 times; Fumble bounces from the thrower. | Site: actions / Pass | verify |
+| Interception | One opponent under the ruler tries: Agility at -3 (accurate) or -2 (inaccurate), -1 per marker, Stunty -1. | Site: actions / Interference | verify |
+| Catch, bounce | Agility test, -1 when bouncing or thrown in, -1 per marker. Prone or Stunned players cannot catch. | Site: actions / Catching | done |
+| Throw-in | D6 direction from the template; Sevens distance D6+2, counting the start square. | S22 | verify |
+| Hand-off | To an adjacent team-mate who can catch; failure is a turnover. | Site: actions / Hand-off | done |
+| Armour and injury | 2D6 beats AV to break. Sevens injury table: 2-7 Stunned, 8-9 KO, 10+ casualty (no casualty roll). Stunty and Thick Skull shift the bands. 11s uses the core table plus a D16 casualty roll. | S22; Site: injuries | done |
+| Re-rolls | Team re-rolls on your own turn only, any number per turn, never on armour, injury or scatter; no re-rolling a re-roll. Sevens Veteran: once per game on a failed pick-up, catch or pass. | Site: the_game_of_blood_bowl / Re-rolls; S22 | done |
+| Foul, Throw Team-mate, jumping over prone players | | Site: actions | deferred |
 
-## Skills (Phase 1 set)
+### Skills (Phase 1 set)
 
-| Skill | Summary | Page | Status |
-| --- | --- | --- | --- |
-| Block | | | todo |
-| Dodge | | | todo |
-| Sure Hands | | | todo |
-| Guard | | | todo |
-| Mighty Blow | | | todo |
-
-## Teams (Phase 1 matchup)
-
-| Team | Page | Status |
+| Skill | Summary | Status |
 | --- | --- | --- |
-| Human | | todo |
-| Orc | | todo |
+| Block | Not knocked down by Both Down. | done |
+| Dodge | Once per turn re-roll of a failed dodge; turns Stumble into a push. | done |
+| Sure Hands | Re-roll a failed pick-up (not Secure the Ball). | done |
+| Guard | Assists even while marked. | done |
+| Mighty Blow | +1 to armour or injury, applied after seeing the roll. | done |
+| Tackle | Cancels Dodge on a Stumble and when dodging away. | done |
+| Catch | Re-roll a failed catch. | done |
+| Pass | Re-roll a failed pass. | done |
+| Break Tackle | Once per turn, +1/+2/+3 to a dodge by Strength. | done |
+| Thick Skull, Stunty | Injury band shifts; Stunty ignores markers when dodging and has -1 to intercept. | done |
+
+All skills: Site: skills.
+
+### Teams (Phase 1 matchup)
+
+| Team | Source | Status |
+| --- | --- | --- |
+| Human (Sevens: 2 Blitzers, Catcher, Thrower, 3 Linemen) | Site: teams / Human | done |
+| Orc (Sevens: 2 Blitzers, Thrower, 4 Linemen) | Site: teams / Orc | done |
+
+### Approximations to verify
+
+Marked `VERIFY` in the code:
+
+- Pass range bands use rounded distance at 3, 6, 10 and 13 squares, not the
+  range ruler itself.
+- The interception corridor is one square either side of a straight line.
+- Push priority: empty squares, then the crowd, then a chain push.
+- A pass fumbles on a natural 1 or a modified result below 1 (the snapshot
+  has conflicting lines).
+- Throw-ins land without an extra bounce unless a player fails to catch.
+- Pitch Invasion ignores Fan Factor; both teams roll as equals.

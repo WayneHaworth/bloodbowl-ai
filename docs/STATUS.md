@@ -2,7 +2,7 @@
 
 Update this file at the end of every session.
 
-**Phase:** 1, rules engine (foundations done, core next)
+**Phase:** 1, rules engine (core done; Phase 2 next)
 **Edition:** Third Season (decision 0011)
 **Last updated:** 2026-12-19
 
@@ -24,20 +24,29 @@ Update this file at the end of every session.
   and the wide zone limit is 1 per zone, not 2. See decision 0008.
 - Sevens end zone setup and kick-off target settled (decision 0009);
   `isKickTarget` helper added.
+- Phase 1 engine core: `newGame`, `legalActions`, `apply` (src/engine).
+  A stack machine of plain-data steps pauses on prompts for real decisions
+  (re-roll, block die, push square, follow-up, touchback) and automates the
+  obvious ones. Covers setup, kick-off with the Sevens event table, move,
+  dodge, rush, stand up, pick-up, Secure the Ball, block and blitz with
+  assists, pushes and crowd, armour and Sevens injury, pass, interception,
+  catch, bounce, throw-in, hand-off, turnovers, touchdowns, drives, halves.
+  Human and Orc Sevens rosters with the Veteran lineman. Coverage table in
+  docs/RULES.md.
+- Tests: 18 scripted-dice rule scenarios (`rules.test.ts`, built with the
+  `scenario.ts` helper) and property tests that play 220 complete random
+  games checking invariants after every action, plus a determinism check.
 
 ## Next
 
-1. Re-check every `verify` row in docs/RULES.md against the local Third
-   Season snapshot (`reference/bb2025-site/`). Replace the snapshot with the
-   official rulebook PDF when Wayne has one. Sevens format values are all
-   confirmed; the 11s rows still need checking.
-2. Phase 1 engine core: game state types, team rosters (one matchup, humans vs
-   orcs), setup, kick-off, move with dodge and going for it, block with block
-   dice, pick-up, pass, catch, hand-off, armour and injury, turnovers,
-   touchdowns, half and game end.
-3. Core skills: Block, Dodge, Sure Hands, Guard, Mighty Blow.
-4. Legal action generator and replay log; property tests (random legal games
-   never crash, state stays consistent).
+1. Phase 2: canvas viewer (play vs bot, bot vs bot, replay scrubber),
+   Node tournament harness, random and greedy bots.
+2. Check the `VERIFY` approximations listed in docs/RULES.md (pass ranges,
+   interception corridor, push priority, fumble threshold, throw-in).
+3. Deferred rules: fouls, jumping over prone players, stalling, weather,
+   remaining kick-off events (Get the Ref, Alert Defence, High Kick, Quick
+   Snap, Charge), Distracted.
+4. Re-check the 11s `verify` format rows against the snapshot.
 
 ## Known issues
 
@@ -49,6 +58,9 @@ Update this file at the end of every session.
   pages interleaves columns, so search both the layout and reading-order
   extracts when looking something up.
 - Viewer is a placeholder until Phase 2.
+- Several kick-off events are logged but not applied (they need player
+  moves). Random games run about 0.1 s each, mostly `structuredClone`;
+  fine for now, revisit before self-play tuning.
 
 ## Phases
 

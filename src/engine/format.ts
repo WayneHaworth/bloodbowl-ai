@@ -30,6 +30,14 @@ export interface FormatConfig {
   readonly maxPerWideZone: number;
   readonly turnsPerHalf: number;
   readonly halves: number;
+  /** Kick-off deviation distance: one D6, or the lower of two D6 (Sevens). */
+  readonly kickDeviation: 'd6' | 'lowestOf2d6';
+  /** Throw-in distance: `dice` D6 plus `add`. 11s: 2D6. Sevens: D6+2. */
+  readonly throwIn: { readonly dice: number; readonly add: number };
+  /** Which injury table to use. Sevens has its own, with no casualty roll. */
+  readonly injuryTable: 'core' | 'sevens';
+  /** Time-out kick-off event: turn marker at or past this goes back, else forward. */
+  readonly timeOutFromTurn: number;
 }
 
 export const SEVENS: FormatConfig = {
@@ -45,6 +53,10 @@ export const SEVENS: FormatConfig = {
   maxPerWideZone: 1,
   turnsPerHalf: 6,
   halves: 2,
+  kickDeviation: 'lowestOf2d6',
+  throwIn: { dice: 1, add: 2 },
+  injuryTable: 'sevens',
+  timeOutFromTurn: 5,
 };
 
 export const ELEVENS: FormatConfig = {
@@ -60,6 +72,10 @@ export const ELEVENS: FormatConfig = {
   maxPerWideZone: 2,
   turnsPerHalf: 8,
   halves: 2,
+  kickDeviation: 'd6',
+  throwIn: { dice: 2, add: 0 },
+  injuryTable: 'core',
+  timeOutFromTurn: 6,
 };
 
 export const FORMATS: Readonly<Record<string, FormatConfig>> = {
