@@ -91,3 +91,20 @@ selected on those games.
   could compare actual changes in block odds for a few shortlisted moves.
 * Receiver position is a proxy for a future pass or handoff. Check whether
   actual delivery range or the risk of the next blitz improves this choice.
+
+## Tabletop proposal (gpt/tabletop)
+
+- See decision 0018. Open ?view=3d on the dev server. The four painted
+  Foundry models are temporary. The rules, league and policies are unchanged.
+- Verified WebGPU in Codex, manual setup from a tray, legal and rejected
+  drops, an orbit with no action, 2D Undo, replay navigation, camera
+  presets, saving a view and portrait layout. Typecheck, all 108 tests
+  and production build passed. Vite flags the optional 959 kB JS chunk
+  (261 kB gzip). The 2D entry point loads separately.
+- Fingerprint on main e93467c and this proposal matched over 144 games,
+  e10c98d2cedde747866a1559940ed082c5bb932ca302f8044572582d34ae8aac.
+- Quantized GLB positions need expansion before applying world transforms.
+  Reusing the typed integer attribute outside its range deformed the figures.
+- Next, check the hand feel with Wayne, especially in crowded positions.
+  Low angles can hide squares. Overhead restores a clear picking view.
+  Future work includes dedicated teams and richer ball and knockdown motion.

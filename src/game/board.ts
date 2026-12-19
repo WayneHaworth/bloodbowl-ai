@@ -134,6 +134,41 @@ export class Board {
     ctx.lineWidth = 1;
     for (const b of [f.wideZoneWidth, f.width - f.wideZoneWidth]) this.widthLine(b);
 
+    this.drawGround(view);
+    const st = view.state;
+    for (const pl of st.players) {
+      if (pl.location !== 'pitch' || !pl.pos) continue;
+      this.drawPlayer(pl, pl.id === view.selected, st.phase === 'turn' && pl.side === st.active && pl.activated && st.activation?.playerId !== pl.id);
+    }
+    this.drawMarks(view);
+    const carrier = st.ball.carrier ? st.players.find((p) => p.id === st.ball.carrier) : undefined;
+    if (carrier?.pos) {
+      const p = this.px(carrier.pos);
+      this.drawBall(p.x + cell * 0.76, p.y + cell * 0.76, cell * 0.17);
+    } else if (st.ball.pos) {
+      const p = this.px(st.ball.pos);
+      this.drawBall(p.x + cell / 2, p.y + cell / 2, cell * 0.2);
+    }
+  }
+
+  /** Transparent, landscape texture in pitch coordinates for the tabletop. */
+  drawGuides(view: BoardView): void {
+    const f = view.state.format;
+    const cell = 64;
+    this.format = f;
+    this.vertical = false;
+    this.cell = cell;
+    if (this.canvas.width !== f.length * cell || this.canvas.height !== f.width * cell) {
+      this.canvas.width = f.length * cell;
+      this.canvas.height = f.width * cell;
+    }
+    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    this.drawGround(view);
+    this.drawMarks(view);
+  }
+
+  private drawGround(view: BoardView): void {
+    const { ctx, cell } = this;
     if (view.overlay) this.drawOverlay(view.overlay);
     if (view.reach) this.drawReach(view.reach);
 
@@ -142,12 +177,10 @@ export class Board {
       ctx.fillStyle = HIGHLIGHT[h.kind];
       ctx.fillRect(p.x + 1, p.y + 1, cell - 2, cell - 2);
     }
+  }
 
-    const st = view.state;
-    for (const pl of st.players) {
-      if (pl.location !== 'pitch' || !pl.pos) continue;
-      this.drawPlayer(pl, pl.id === view.selected, st.phase === 'turn' && pl.side === st.active && pl.activated && st.activation?.playerId !== pl.id);
-    }
+  private drawMarks(view: BoardView): void {
+    const { ctx, cell } = this;
     for (const r of view.rings ?? []) this.drawRing(r.square, r.tone);
     if (view.chalk) this.drawChalk(view.chalk);
     if (view.hover) {
@@ -155,14 +188,6 @@ export class Board {
       ctx.strokeStyle = 'rgba(244, 240, 228, 0.55)';
       ctx.lineWidth = 1.5;
       ctx.strokeRect(p.x + 1.5, p.y + 1.5, cell - 3, cell - 3);
-    }
-    const carrier = st.ball.carrier ? st.players.find((p) => p.id === st.ball.carrier) : undefined;
-    if (carrier?.pos) {
-      const p = this.px(carrier.pos);
-      this.drawBall(p.x + cell * 0.76, p.y + cell * 0.76, cell * 0.17);
-    } else if (st.ball.pos) {
-      const p = this.px(st.ball.pos);
-      this.drawBall(p.x + cell / 2, p.y + cell / 2, cell * 0.2);
     }
   }
 

@@ -50,6 +50,20 @@ app.innerHTML = `
       <button data-mode="watch" role="tab">Watch</button>
       <button data-mode="replay" role="tab">Replay</button>
     </nav>
+    <div class="table-tools">
+      <button id="toggle3d" aria-pressed="false">3D table</button>
+      <span id="cameraTools" hidden>
+        <button id="fit" data-camera="fit">Table</button>
+        <button id="topView" data-camera="overhead">Overhead</button>
+        <button data-camera="home">Home goal</button>
+        <button data-camera="away">Away goal</button>
+        <button data-camera="sideline">Sideline</button>
+        <button data-camera="saved" id="savedView" disabled>My view</button>
+        <button id="saveView" title="Save the current camera as My view">Save angle</button>
+        <button id="labels" aria-pressed="true">Labels</button>
+      </span>
+      <small id="tableStatus" role="status"></small>
+    </div>
   </header>
   <div class="options">
     <span class="opt play-only">You play <select id="humanTeam"></select></span>
@@ -74,6 +88,7 @@ app.innerHTML = `
     <div class="board-wrap">
       <div class="board-frame">
         <canvas id="board"></canvas>
+        <canvas id="table" hidden aria-label="3D pitch"></canvas>
         <div class="card" id="card" hidden></div>
         <div class="banner" id="banner" role="status" aria-live="polite"></div>
       </div>
@@ -107,6 +122,9 @@ app.innerHTML = `
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const board = new Board($<HTMLCanvasElement>('board'));
+const canvas3d = $<HTMLCanvasElement>('table');
+type Table = Awaited<ReturnType<typeof import('./tabletop/table.ts').createTable>>;
+let table: Table | undefined;
 const teamOptions = Object.keys(TEAM_LISTS).map((k) => `<option value="${k}">${TEAM_LISTS[k]!.name}</option>`).join('');
 const botOptions = Object.keys(BOTS).map((k) => `<option>${k}</option>`).join('');
 $<HTMLSelectElement>('humanTeam').innerHTML = teamOptions;
@@ -509,7 +527,8 @@ function renderBoard(): void {
   const humanTurn = live && isHumanTurn();
   const legal = humanTurn ? legalActions(s) : [];
   const frame = document.querySelector<HTMLElement>('.board-wrap')!;
-  board.layout(s.format, frame.clientWidth, Math.max(300, window.innerHeight - 190));
+  const maxHeight = Math.max(300, window.innerHeight - 190);
+  if (!table) board.layout(s.format, frame.clientWidth, maxHeight);
 
   const armedSq = ui.armed ? (([x, y]) => ({ x: x!, y: y! }))(ui.armed.split(',').map(Number)) : null;
   const pv = humanTurn ? previewAt(s, legal, hover ?? armedSq) : null;
@@ -525,7 +544,7 @@ function renderBoard(): void {
   }
 
   const focus = overlayFocus(s);
-  board.draw({
+  const view = {
     state: s,
     highlights: model?.highlights ?? [],
     selected: humanTurn ? ui.selected ?? s.activation?.playerId ?? null : focus,
@@ -534,7 +553,9 @@ function renderBoard(): void {
     chalk: pv?.chalk ?? c?.chalk ?? null,
     rings: [...(pv?.rings ?? []), ...(pv ? [] : (c?.rings ?? []))],
     hover: humanTurn ? hover : null,
-  });
+  };
+  if (table) table.draw(view, frame.clientWidth, maxHeight);
+  else board.draw(view);
   renderCard(s, pv);
 }
 
@@ -552,7 +573,7 @@ function renderCard(s: GameState, pv: Preview | null): void {
   // Keep the card on the far side from where you are looking.
   const look = hover ?? subject.pos;
   if (look) {
-    const x = board.isVertical ? look.y / s.format.width : look.x / s.format.length;
+    const x = table ? table.screenX(look) : board.isVertical ? look.y / s.format.width : look.x / s.format.length;
     if (x > 0.58) cardSide = 'left';
     else if (x < 0.42) cardSide = 'right';
   }
@@ -757,7 +778,10 @@ function renderLog(): void {
 // Wiring
 
 board.canvas.addEventListener('pointerdown', (e) => {
-  const square = board.squareAt(e.clientX, e.clientY);
+  tap(board.squareAt(e.clientX, e.clientY), e.pointerType);
+});
+
+function tap(square: Square | null, pointerType: string, drop = false) {
   if (!isHumanTurn()) {
     // Watching, waiting or looking back: a tap picks whose eyes the AI view uses.
     const at = square ? session.viewed.players.find((q) => q.pos && q.pos.x === square.x && q.pos.y === square.y) : undefined;
@@ -767,24 +791,96 @@ board.canvas.addEventListener('pointerdown', (e) => {
   }
   if (!square) return;
   // On touch there is no hover: the tap itself shows the preview first.
-  if (e.pointerType !== 'mouse') hover = square;
+  if (pointerType !== 'mouse') hover = square;
   const s = session.live;
   const out = boardClick(s, legalActions(s), ui, square, { confirmRisky: $<HTMLInputElement>('confirmRisky').checked });
+  // Dragging only moves a base. Passes, hits and handoffs still require an
+  // explicit tap. A risky drop can arm a route but cannot bypass confirmation.
+  if (drop && !out.ui?.armed && !out.actions?.some(a => a.type === 'moveTo' || a.type === 'setupPlace')) return;
   if (out.ui) ui = { ...out.ui, confirmEnd: false };
   if (out.actions?.length) humanAct(out.actions);
   else render();
-});
+}
+
 board.canvas.addEventListener('pointermove', (e) => {
   if (e.pointerType !== 'mouse') return;
-  const sq = board.squareAt(e.clientX, e.clientY);
+  point(board.squareAt(e.clientX, e.clientY));
+});
+function point(sq: Square | null) {
   if (sq?.x === hover?.x && sq?.y === hover?.y) return;
   hover = sq;
   renderBoard();
-});
+}
 board.canvas.addEventListener('pointerleave', () => {
   hover = null;
   renderBoard();
 });
+function canLift(sq: Square | string) {
+  const s = session.live;
+  if (!isHumanTurn() || !session.atLive || mode === 'replay' || s.prompt || ui.targeting) return;
+  const p = typeof sq === 'string' ? s.players.find(player => player.id === sq) : playerAt(s, sq);
+  if (!p) return;
+  const canMove = legalActions(s).some(a =>
+    (a.type === 'setupPlace' && a.playerId === p.id) ||
+    (a.type === 'activate' && a.kind === 'move' && a.playerId === p.id) ||
+    (a.type === 'moveTo' && s.activation?.playerId === p.id));
+  if (canMove) return p.id;
+}
+
+const toggle = $<HTMLButtonElement>('toggle3d');
+let cached: Table | undefined;
+function showTable(next?: Table) {
+  table?.cancel();
+  table?.cam.stop();
+  table = next;
+  hover = null;
+  board.canvas.hidden = !!table;
+  canvas3d.hidden = !table;
+  $('cameraTools').hidden = !table;
+  toggle.setAttribute('aria-pressed', String(!!table));
+  $('tableStatus').textContent = table ? table.backend + ' / WASD to pan. Drag a figure to move, grass to orbit. Scroll or pinch to zoom.' : '';
+  if (table?.cam.hasBookmark) $<HTMLButtonElement>('savedView').disabled = false;
+  renderBoard();
+}
+function failed(error: unknown) {
+  console.error(error);
+  showTable();
+  $('tableStatus').textContent = '3D unavailable. Continuing in 2D.';
+  toggle.disabled = true;
+}
+toggle.onclick = async () => {
+  if (table) return showTable();
+  toggle.disabled = true;
+  $('tableStatus').textContent = 'Setting up the table...';
+  try {
+    cached ??= await (await import('./tabletop/table.ts')).createTable(canvas3d, failed, {
+      point, tap, canLift,
+      select(id) {
+        if (ui.selected !== id) ui = { selected: id, targeting: null };
+        render();
+      },
+    });
+    showTable(cached);
+    toggle.disabled = false;
+  } catch (error) {
+    failed(error);
+  }
+};
+for (const b of document.querySelectorAll<HTMLButtonElement>('[data-camera]')) {
+  b.onclick = () => table?.cam.go(b.dataset['camera']!);
+}
+$('saveView').onclick = () => {
+  const ok = table?.cam.bookmark();
+  if (ok) $<HTMLButtonElement>('savedView').disabled = false;
+  $('saveView').textContent = ok ? 'Saved' : 'Storage unavailable';
+  window.setTimeout(() => { $('saveView').textContent = 'Save angle'; }, 1600);
+};
+$('labels').onclick = () => {
+  const enabled = $('labels').getAttribute('aria-pressed') !== 'true';
+  $('labels').setAttribute('aria-pressed', String(enabled));
+  table?.setLabels(enabled);
+};
+
 $('banner').onclick = hideBanner;
 $('hintBtn').onclick = askCoach;
 $('undoBtn').onclick = undo;
@@ -818,6 +914,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'z' || e.key === 'Z') undo();
   if (e.key === 'h' || e.key === 'H') askCoach();
   if (e.key === 'Escape') {
+    table?.cancel();
     ui = { ...CLEAR };
     render();
   }
@@ -847,3 +944,4 @@ window.addEventListener('resize', () => render());
 // Start in play mode.
 session = new Session({ version: 1, format: 'sevens', home: 'human', away: 'orc', seed: 1, actions: [] });
 setMode('play');
+if (new URLSearchParams(location.search).get('view') === '3d') toggle.click();
