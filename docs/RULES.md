@@ -46,14 +46,19 @@ bands (to confirm against the full table).
 
 | Item | Sevens | 11s | Page | Status |
 | --- | --- | --- | --- | --- |
-| Pitch size (length x width) | 20 x 11 | 26 x 15 | DZ 90, Core 19 | verify (S22 gives no length) |
-| Setup area depth per team (end zone included) | 7 | 13 | DZ 90, Core 19 | verify |
-| Empty columns between the lines of scrimmage | 6 | 0 | S22 (two lines, no man's land), DZ 90 | verify (width) |
+| Pitch size (length x width) | 20 x 11 | 26 x 15 | DZ 90, Sevens mat, Core 19 | done (Sevens), verify (11s) |
+| Setup area depth per team (end zone included) | 7 | 13 | DZ 90, Sevens mat, Core 19 | done (Sevens), verify (11s) |
+| Empty columns between the lines of scrimmage | 6 | 0 | S22, DZ 90, Sevens mat | done |
 | Wide zone width | 2 | 4 | S22, Core 19 | done (Sevens), verify (11s) |
 | Players on pitch at setup (max) | 7 | 11 | S22, Core 40 | done (Sevens), verify (11s) |
 | Minimum in centre field next to own line | 3 | 3 | S22, Core 40 | done (Sevens), verify (11s) |
 | Maximum per wide zone at setup | 1 | 2 | S22, Core 40 | done (Sevens), verify (11s) |
 | Turns per half | 6 | 8 | S22, Core 37 | done (Sevens), verify (11s) |
+
+"Sevens mat": a third-party Third Season Sevens pitch mat (checked from
+product photos, 2026-12-19). Its grid shows three sections of 6 squares
+between the end zones and 11 rows, which agrees with the 20 x 11 figure from
+DZ 90. S22 describes the zones but gives no length.
 
 How the two formats differ in shape: in 11s a single line of scrimmage sits
 at halfway and each team sets up in its own half. In Sevens two lines of

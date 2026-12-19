@@ -29,8 +29,8 @@ Update this file at the end of every session.
 
 1. Re-check every `verify` row in docs/RULES.md against the local Third
    Season snapshot (`reference/bb2025-site/`). Replace the snapshot with the
-   official rulebook PDF when Wayne has one. The Sevens pitch length is not
-   in the snapshot: confirm 20 squares from a physical Sevens board.
+   official rulebook PDF when Wayne has one. Sevens format values are all
+   confirmed; the 11s rows still need checking.
 2. Phase 1 engine core: game state types, team rosters (one matchup, humans vs
    orcs), setup, kick-off, move with dodge and going for it, block with block
    dice, pick-up, pass, catch, hand-off, armour and injury, turnovers,
