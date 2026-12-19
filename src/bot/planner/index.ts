@@ -14,7 +14,7 @@ import { Ctx, type CagePlan } from '../intent/plays.ts';
 import { measure } from '../intent/situation.ts';
 import { DEFAULT_WEIGHTS, prepare, type Weights } from './evaluate.ts';
 import type { Plan } from './imagine.ts';
-import { planTurn } from './search.ts';
+import { beamTurn } from './beam.ts';
 
 /** A planner with some weights changed (the tuner uses this). */
 export const makePlanner = (overrides: Partial<Weights> = {}): BotFactory => (): Bot => {
@@ -41,7 +41,7 @@ export const makePlanner = (overrides: Partial<Weights> = {}): BotFactory => ():
       const weights: Weights = { ...base, stall: intention.name === 'stall' };
       weightsNow = weights;
       const ours = new Map(ctx.free().map((p) => [p.id, ctx.bareRoutesOf(p)]));
-      const pick = planTurn(ctx, prepare(view, weights, ours));
+      const pick = beamTurn(ctx, prepare(view, weights, ours));
       if (pick) {
         plan = { ...pick.plan, left: [...pick.plan.path], finished: false };
         lastWhy = pick.plan.why;

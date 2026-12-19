@@ -15,7 +15,8 @@
     "guard": "node scripts/guard-rulebook.mjs",
     "guard:all": "node scripts/guard-rulebook.mjs --all",
     "tournament": "node --disable-warning=ExperimentalWarning src/harness/tournament.ts",
-    "tune": "node --disable-warning=ExperimentalWarning src/harness/tune.ts"
+    "tune": "node --disable-warning=ExperimentalWarning src/harness/tune.ts",
+    "eval": "node --disable-warning=ExperimentalWarning src/harness/eval.ts"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",

@@ -2,7 +2,7 @@
 
 Update this file at the end of every session.
 
-**Phase:** 6 started (tuner built, first run found nothing to change)
+**Phase:** 6 in progress (benchmark league and whole-turn beam search in; tactics next)
 **Edition:** Third Season (decision 0011)
 **Last updated:** 2026-12-19
 
@@ -78,19 +78,33 @@ Update this file at the end of every session.
   30 rounds and 14,400 games: no change beat the defaults, so the weights
   are not the bottleneck. Fixed: blitz danger ignored that a knocked-down
   opponent must spend 3 movement standing up.
+- Benchmark league: frozen bots in `src/bench/` (`planner_v5`, and Gemini's
+  independent `gemini_v3`). `npm run eval` plays every seed from both sides
+  over every race matchup and gates a change by comparing runs seed by seed
+  (`--out`, then `--baseline`). Baseline in `eval/planner_v5.json`.
+- Whole-turn beam search (`src/bot/planner/beam.ts`): sequences of three
+  activations, best six kept per step, candidates made fresh on every
+  imagined board. Gate PASS: league margin +0.068 per game (p = 0.001);
+  against gemini_v3 from -0.128 to -0.067, against intent from +0.092 to
+  +0.215.
 
 ## Next
 
-1. Richer behaviour before more tuning: give every player a job each turn
-   (screen, mark, support, get open for next turn), value open receivers
-   for next turn so passing can pay, and search deeper than two
-   activations. Then tune again. Known weak spots: two games in three are
-   draws, blitzes are the biggest source of turnovers, injuries and the
-   ball bounce are simplified in the imagined outcomes.
-2. Check the `VERIFY` approximations listed in docs/RULES.md.
-3. Deferred rules: fouls, jumping over prone players, stalling, weather,
+1. Measure assist moves (with blitz squares chosen for block dice) and crowd
+   surfs in the imagined outcomes, which are written but not yet gated.
+2. Close the gap to GPT's gpt_v4 (separate repo, much stronger: it beat the
+   beam planner 424-122-54 over 600 games, 1.60 touchdowns a game to 0.42).
+   It scores within a turn of gaining the ball; we hold it for 3 to 5. Our
+   defence after the kick-off lets runners through, and our players make
+   about 18 moves a game to its 40. Priorities: defensive shape on their
+   drive (deep safety, screen lanes, mark and hit the carrier), faster
+   scoring with the ball, then player values, re-roll decisions, setup and
+   kick-off.
+3. Retune weights against the league once the new behaviour is in.
+4. Check the `VERIFY` approximations listed in docs/RULES.md.
+5. Deferred rules: fouls, jumping over prone players, stalling, weather,
    remaining kick-off events, Distracted.
-4. Re-check the 11s `verify` format rows against the snapshot.
+6. Re-check the 11s `verify` format rows against the snapshot.
 
 ## Known issues
 

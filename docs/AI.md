@@ -147,6 +147,23 @@ Limits, by design for now: it tunes against itself (with the benchmarks as
 a check afterwards), so it can drift into habits that only beat itself; it
 changes numbers, not behaviours the judgement cannot express.
 
+## Benchmark league and beam search
+
+Changes are judged against fixed opponents, not against themselves:
+`src/bench/` holds frozen bots (our `planner_v5` and Gemini's `gemini_v3`),
+and `npm run eval` plays each seed from both sides across every race
+matchup. A change is adopted when, seed by seed against the previous run,
+it improves the league margin with p < 0.05 and gets significantly worse
+against no single opponent.
+
+The planner's search is now a beam over whole turns (`beam.ts`): sequences
+of up to three activations, each carrying the chance it has survived
+without a turnover and the value banked by branches that ended early. The
+best six sequences survive each step (at most two per first move), and each
+step makes its candidates fresh on the imagined board, so one activation can
+set up the next. The first move of the best sequence is played and the
+search runs again from the real board.
+
 ## Style layer (Phase 7)
 
 Picks from the core's candidates rather than always taking the top one.

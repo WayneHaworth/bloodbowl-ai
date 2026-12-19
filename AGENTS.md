@@ -59,8 +59,10 @@ src/bot/      AI: Bot interface, baseline bots (random, greedy), match runner,
               routes, heat and danger maps
 src/bot/intent/  the intent bot: situation, plays, intentions, orchestrator
 src/bot/planner/ the planner bot: imagined outcomes, position judgement,
-              lookahead search (uses the intent orchestrator)
-src/harness/  Node-only tools (tournament); runs TS directly with node
+              whole-turn beam search (uses the intent orchestrator)
+src/bench/    frozen benchmark bots (never edit; see its README)
+src/harness/  Node-only tools (tournament, eval, tune); runs TS directly with node
+eval/         saved eval runs, used as baselines by npm run eval
 src/viewer/   browser viewer (canvas), deployed to Pages
 scripts/      repo tooling (rulebook guard)
 docs/         status, architecture, AI design, rules coverage, decisions
@@ -75,6 +77,7 @@ npm test           # vitest, run once
 npm run typecheck  # tsc, browser config plus Node config (tsconfig.node.json)
 npm run tournament -- --a planner --b intent --games 100 --jobs 16 --save 5
 npm run tune -- --rounds 30 --games 480 --jobs 28   # self-play weight tuning
+npm run eval -- --a planner --pairs 100 --jobs 28 --baseline eval/planner_beam.json   # gate a change against the league
                    # bot vs bot results; --save writes replays to replays/
 npm run dev        # viewer dev server
 npm run build      # viewer build to dist/
