@@ -95,6 +95,9 @@ Update this file at the end of every session.
   held-out seeds in LEADERBOARD.md.
 - First leaderboard (held-out seeds, 3,000 games): gpt_v4 83.8% points,
   gemini-v3 51.9%, planner (claude-beam) 50.4%, intent 39.8%, greedy 24.1%.
+- League now planner@claude-beam, gemini@gemini-v3, gpt_v5@gpt-v5,
+  intent@claude-beam (decision 0017). gpt_v5 leads the leaderboard at 84.4%.
+  Baselines made against the old league need regenerating before their next gate.
 - Viewer play aids (decision 0016): risk map and chalked route with dice,
   block odds, player card, plain-English log and turnover banners, undo
   before dice, risky-move and end-turn checks, and a Hint from the planner.

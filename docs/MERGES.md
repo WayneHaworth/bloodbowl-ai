@@ -7,6 +7,7 @@ self-approved (the overseer's own shared change, open to Wayne's veto).
 
 | Date | Branch | Verdict | What |
 | --- | --- | --- | --- |
+| 2026-12-19 | gpt/v5 (GPT) | NEEDS JUDGEMENT, approved | gpt_v5@gpt-v5 replaces gpt_v4 in the league (decision 0017). Gate rerun by the overseer: +0.091 TD/game, z 3.15, p 0.0016, matches GPT's report |
 | 2026-12-19 | main (Claude) | self-approved | Fix: browser typecheck excludes `src/bots/*/tools` (Node-only scripts); my diagnostics commit broke it |
 | 2026-12-19 | main (Claude) | self-approved | Viewer play aids (decision 0016): previews, card, plain log, undo, Hint; engine roll targets; optional Bot.intent |
 | 2026-12-19 | main (Claude) | self-approved | Merge oversight: review script, rules fingerprint, this log |
