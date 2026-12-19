@@ -21,6 +21,8 @@ Update this file at the end of every session.
 - Format values verified against the books. Sevens geometry corrected: two
   lines of scrimmage split the pitch into thirds (6 empty columns between),
   and the wide zone limit is 1 per zone, not 2. See decision 0008.
+- Sevens end zone setup and kick-off target settled (decision 0009);
+  `isKickTarget` helper added.
 
 ## Next
 
@@ -34,8 +36,6 @@ Update this file at the end of every session.
 
 ## Known issues
 
-- Two open rules questions in docs/RULES.md (Sevens end zone at setup, kick
-  target area in Sevens).
 - Rulebook extracts come from fan-shared PDFs; the text extraction on some
   pages interleaves columns, so search both the layout and reading-order
   extracts when looking something up.

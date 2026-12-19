@@ -67,12 +67,21 @@ export function noMansLandWidth(f: FormatConfig): number {
 }
 
 /**
- * Squares a side may set up in: from its back edge up to and including its
- * line of scrimmage. Open question for Sevens: whether the end zone itself
- * counts (see docs/RULES.md).
+ * Squares a side may set up in: from its back edge (end zone included) up to
+ * and including its line of scrimmage.
  */
 export function isSetupArea(f: FormatConfig, side: Side, s: Square): boolean {
   return onPitch(f, s) && (side === 'home' ? s.x < f.setupDepth : s.x >= f.length - f.setupDepth);
+}
+
+/**
+ * Squares where a kick-off may be aimed and must land without causing a
+ * touchback: anywhere on the pitch beyond the kicking team's own setup area.
+ * In 11s this is the receiving team's half; in Sevens it is the middle third
+ * plus the receiving team's third.
+ */
+export function isKickTarget(f: FormatConfig, kickingSide: Side, s: Square): boolean {
+  return onPitch(f, s) && !isSetupArea(f, kickingSide, s);
 }
 
 export function isOwnHalf(f: FormatConfig, side: Side, s: Square): boolean {

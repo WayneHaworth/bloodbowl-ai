@@ -6,6 +6,7 @@ import {
   SeededDice,
   blockRolls,
   distance,
+  isKickTarget,
   isLineOfScrimmage,
   isScoringSquare,
   isSetupArea,
@@ -44,6 +45,20 @@ describe('pitch geometry', () => {
     expect(isSetupArea(SEVENS, 'home', sq(7, 5))).toBe(false);
     expect(isSetupArea(SEVENS, 'away', sq(12, 5))).toBe(false);
     expect(isSetupArea(SEVENS, 'away', sq(13, 5))).toBe(true);
+  });
+
+  it("kick-offs must land beyond the kicking team's own line", () => {
+    // Sevens: middle third and receiving third are fine, kicker's third is a touchback.
+    expect(isKickTarget(SEVENS, 'home', sq(6, 5))).toBe(false);
+    expect(isKickTarget(SEVENS, 'home', sq(7, 5))).toBe(true);
+    expect(isKickTarget(SEVENS, 'home', sq(19, 5))).toBe(true);
+    expect(isKickTarget(SEVENS, 'away', sq(13, 5))).toBe(false);
+    expect(isKickTarget(SEVENS, 'away', sq(12, 5))).toBe(true);
+    expect(isKickTarget(SEVENS, 'home', sq(7, -1))).toBe(false);
+    // 11s: exactly the receiving team's half.
+    for (let x = 0; x < ELEVENS.length; x++) {
+      expect(isKickTarget(ELEVENS, 'home', sq(x, 7))).toBe(x >= ELEVENS.length / 2);
+    }
   });
 
   it('wide zones sit on both sidelines and are not part of the line of scrimmage', () => {

@@ -36,15 +36,20 @@ own end and nobody may set up in the middle third. The engine models both
 with `setupDepth`, so the line of scrimmage is always the front column of a
 team's setup area.
 
-### Open questions
+### Settled interpretations
 
-- **Sevens setup and the end zone:** DZ 94 describes the setup area as lying
-  between a team's end zone and its line of scrimmage. Unclear whether the end
-  zone row itself is allowed. `isSetupArea` currently allows it. Check how
-  FUMBBL or botbowl handle it before Phase 1 setup validation.
-- **"Own half" in Sevens:** the core rules refer to halves for things like
-  where the kick must land. Sevens has no halfway line in setup terms; find
-  what DZ says about the kick-off target area when implementing kick-off.
+DZ is loose or silent on these. Settled with Wayne's brother, who plays
+Sevens regularly (2026-12-19). See decision 0009.
+
+- **Setting up in your own end zone is allowed** in Sevens, as in 11s. DZ 94's
+  wording ("between" the end zone and the line) does not exclude it.
+  `isSetupArea` includes the end zone.
+- **Kick-off target:** the core rule (Core 41) says the kick must be placed in,
+  and land in, the receiving team's half, or it is a touchback. DZ says
+  nothing for Sevens. In Sevens, "receiving half" means everything beyond the
+  kicking team's own line of scrimmage: the middle third plus the receiving
+  team's third. `isKickTarget` implements this for both formats (in 11s it
+  is exactly the receiving half).
 
 ### Other Sevens differences to cover later (DZ 91 to 96)
 
