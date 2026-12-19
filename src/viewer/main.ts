@@ -35,7 +35,11 @@ for (let x = 0; x < f.length; x++) {
 }
 ctx.strokeStyle = 'rgba(255,255,255,0.7)';
 ctx.lineWidth = 2;
+// Lines of scrimmage sit on the front edge of each setup area. In 11s they
+// coincide at halfway; in Sevens they split the pitch into thirds.
 ctx.beginPath();
-ctx.moveTo((f.length / 2) * cell, 0);
-ctx.lineTo((f.length / 2) * cell, f.width * cell);
+for (const lineX of [f.setupDepth, f.length - f.setupDepth]) {
+  ctx.moveTo(lineX * cell, 0);
+  ctx.lineTo(lineX * cell, f.width * cell);
+}
 ctx.stroke();

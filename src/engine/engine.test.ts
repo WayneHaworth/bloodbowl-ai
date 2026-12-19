@@ -8,9 +8,11 @@ import {
   distance,
   isLineOfScrimmage,
   isScoringSquare,
+  isSetupArea,
   isWideZone,
   lineOfScrimmageX,
   neighbours,
+  noMansLandWidth,
   sq,
   validateFormat,
   type FormatConfig,
@@ -28,10 +30,20 @@ describe('formats', () => {
 });
 
 describe('pitch geometry', () => {
-  it('lines of scrimmage face each other across the halfway line', () => {
-    for (const f of [SEVENS, ELEVENS]) {
-      expect(lineOfScrimmageX(f, 'away') - lineOfScrimmageX(f, 'home')).toBe(1);
-    }
+  it('11s lines of scrimmage meet at halfway', () => {
+    expect(lineOfScrimmageX(ELEVENS, 'home')).toBe(12);
+    expect(lineOfScrimmageX(ELEVENS, 'away')).toBe(13);
+    expect(noMansLandWidth(ELEVENS)).toBe(0);
+  });
+
+  it('Sevens splits the pitch into thirds: 7 columns each side, 6 empty between', () => {
+    expect(lineOfScrimmageX(SEVENS, 'home')).toBe(6);
+    expect(lineOfScrimmageX(SEVENS, 'away')).toBe(13);
+    expect(noMansLandWidth(SEVENS)).toBe(6);
+    expect(isSetupArea(SEVENS, 'home', sq(6, 5))).toBe(true);
+    expect(isSetupArea(SEVENS, 'home', sq(7, 5))).toBe(false);
+    expect(isSetupArea(SEVENS, 'away', sq(12, 5))).toBe(false);
+    expect(isSetupArea(SEVENS, 'away', sq(13, 5))).toBe(true);
   });
 
   it('wide zones sit on both sidelines and are not part of the line of scrimmage', () => {

@@ -56,9 +56,23 @@ export function wideZoneIndex(f: FormatConfig, s: Square): 0 | 1 | null {
   return null;
 }
 
-/** The column of a side's line of scrimmage: the row nearest the halfway line in its own half. */
+/** The column of a side's line of scrimmage: the last column of its setup area. */
 export function lineOfScrimmageX(f: FormatConfig, side: Side): number {
-  return side === 'home' ? f.length / 2 - 1 : f.length / 2;
+  return side === 'home' ? f.setupDepth - 1 : f.length - f.setupDepth;
+}
+
+/** Columns between the two lines of scrimmage where nobody may set up (0 in 11s, 6 in Sevens). */
+export function noMansLandWidth(f: FormatConfig): number {
+  return f.length - 2 * f.setupDepth;
+}
+
+/**
+ * Squares a side may set up in: from its back edge up to and including its
+ * line of scrimmage. Open question for Sevens: whether the end zone itself
+ * counts (see docs/RULES.md).
+ */
+export function isSetupArea(f: FormatConfig, side: Side, s: Square): boolean {
+  return onPitch(f, s) && (side === 'home' ? s.x < f.setupDepth : s.x >= f.length - f.setupDepth);
 }
 
 export function isOwnHalf(f: FormatConfig, side: Side, s: Square): boolean {

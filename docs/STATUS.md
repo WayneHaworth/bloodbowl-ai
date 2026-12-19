@@ -2,7 +2,7 @@
 
 Update this file at the end of every session.
 
-**Phase:** 1, rules engine (just started)
+**Phase:** 1, rules engine (foundations done, core next)
 **Last updated:** 2026-12-19
 
 ## Done
@@ -14,24 +14,31 @@ Update this file at the end of every session.
 - Docs skeleton and first decision notes.
 - Engine foundations: `FormatConfig` with Sevens and 11s presets, pitch
   geometry helpers, seeded dice with a scriptable source for tests.
+- Rulebooks in `reference/` (local only): 2020 core rulebook and Death Zone
+  2021 (Sevens rules), each with a layout extract and a reading-order
+  extract. The guard's text check is active and was proven to block a real
+  sentence from the book.
+- Format values verified against the books. Sevens geometry corrected: two
+  lines of scrimmage split the pitch into thirds (6 empty columns between),
+  and the wide zone limit is 1 per zone, not 2. See decision 0008.
 
 ## Next
 
-1. Put the Second Season rulebook PDF in `reference/` and make a text extract
-   (`pdftotext -layout`), so the guard's text check is active locally.
-2. Verify the Sevens values in `src/engine/format.ts` against the rulebook
-   (marked `verify` in docs/RULES.md).
-3. Phase 1 engine core: game state types, team rosters (one matchup, humans vs
+1. Phase 1 engine core: game state types, team rosters (one matchup, humans vs
    orcs), setup, kick-off, move with dodge and going for it, block with block
    dice, pick-up, pass, catch, hand-off, armour and injury, turnovers,
    touchdowns, half and game end.
-4. Core skills: Block, Dodge, Sure Hands, Guard, Mighty Blow.
-5. Legal action generator and replay log; property tests (random legal games
+2. Core skills: Block, Dodge, Sure Hands, Guard, Mighty Blow.
+3. Legal action generator and replay log; property tests (random legal games
    never crash, state stays consistent).
 
 ## Known issues
 
-- Sevens format values are from memory and not yet checked against the book.
+- Two open rules questions in docs/RULES.md (Sevens end zone at setup, kick
+  target area in Sevens).
+- Rulebook extracts come from fan-shared PDFs; the text extraction on some
+  pages interleaves columns, so search both the layout and reading-order
+  extracts when looking something up.
 - Viewer is a placeholder until Phase 2.
 
 ## Phases
