@@ -1,5 +1,7 @@
 # 0001: Classic rules, Second Season edition
 
+**Superseded by 0011** (switch to Third Season).
+
 **Date:** 2026-12-19
 
 **Context:** Wayne has his own modernised ruleset, but the goal is an AI for

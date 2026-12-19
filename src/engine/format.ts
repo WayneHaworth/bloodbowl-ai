@@ -1,8 +1,8 @@
 // Format configuration. Every size, zone, count and turn limit the engine
 // needs comes from here, so Sevens and 11s share one engine.
 //
-// Every value is checked against the rulebook; page references are in
-// docs/RULES.md.
+// Values and their sources are listed in docs/RULES.md; rows marked "verify"
+// there still need checking against the Third Season rules.
 
 export interface FormatConfig {
   readonly id: string;

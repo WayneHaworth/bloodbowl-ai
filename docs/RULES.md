@@ -1,33 +1,44 @@
 # Rules coverage
 
-Edition: **Second Season** (2020 rules). Format: **Sevens** first, 11s toggle.
+Edition: **Third Season** (2025 rules), the edition Wayne's brother plays
+(decision 0011). Format: **Sevens** first, 11s toggle.
 
 Every rule here is described **in our own words** with a page reference to
 the books kept locally in `reference/`. Never paste rulebook text. The
 pre-commit guard rejects any 10-word run that matches the local extracts.
 
-Sources (printed page numbers, not PDF page numbers):
+Sources:
 
-- **Core:** the 2020 core rulebook (`reference/core-rulebook-2020.pdf`).
-  PDF page = printed page + 1.
-- **DZ:** Death Zone (2021), which holds the Sevens rules
-  (`reference/death-zone-2021.pdf`). PDF page = printed page + 2.
+- **S22:** Spike! Journal 22, the Third Season Sevens rules. Primary source
+  for anything Sevens-specific.
+- **Core 2025:** the Third Season core rules. No official copy in
+  `reference/` yet; see "Source status" below.
+- **Core / DZ (2020):** the 2020 core rulebook and Death Zone 2021 in
+  `reference/` (printed page numbers; PDF page = printed + 1 for Core, + 2
+  for DZ). Superseded. Use only where the 2025 rules are confirmed
+  unchanged, and say so in the row.
 
-Status values: `todo`, `partial`, `done`, `verify` (implemented or configured
-from memory, must be checked against the book).
+Status values: `todo`, `partial`, `done`, `verify` (taken from a superseded or
+unconfirmed source, must be checked against the 2025 rules).
+
+### Source status
+
+Until a Third Season core rulebook is in `reference/`, 2025 core rules can
+only be checked against an unofficial online transcription. Rows checked that
+way say so. Any value still taken from the 2020 books is marked `verify`.
 
 ## Format
 
 | Item | Sevens | 11s | Page | Status |
 | --- | --- | --- | --- | --- |
-| Pitch size (length x width) | 20 x 11 | 26 x 15 | DZ 90, Core 19 | done |
-| Setup area depth per team (end zone included) | 7 | 13 | DZ 90, Core 19 | done |
-| Empty columns between the lines of scrimmage | 6 | 0 | DZ 90 | done |
-| Wide zone width | 2 | 4 | DZ 90, Core 19 | done |
-| Players on pitch at setup (max) | 7 | 11 | DZ 94, Core 40 | done |
-| Minimum in centre field next to own line | 3 | 3 | DZ 94, Core 40 | done |
-| Maximum per wide zone at setup | 1 | 2 | DZ 94, Core 40 | done |
-| Turns per half | 6 | 8 | DZ 90, Core 37 | done |
+| Pitch size (length x width) | 20 x 11 | 26 x 15 | DZ 90, Core 19 | verify (S22 gives no length) |
+| Setup area depth per team (end zone included) | 7 | 13 | DZ 90, Core 19 | verify |
+| Empty columns between the lines of scrimmage | 6 | 0 | S22 (two lines, no man's land), DZ 90 | verify (width) |
+| Wide zone width | 2 | 4 | S22, Core 19 | done (Sevens), verify (11s) |
+| Players on pitch at setup (max) | 7 | 11 | S22, Core 40 | done (Sevens), verify (11s) |
+| Minimum in centre field next to own line | 3 | 3 | S22, Core 40 | done (Sevens), verify (11s) |
+| Maximum per wide zone at setup | 1 | 2 | S22, Core 40 | done (Sevens), verify (11s) |
+| Turns per half | 6 | 8 | S22, Core 37 | done (Sevens), verify (11s) |
 
 How the two formats differ in shape: in 11s a single line of scrimmage sits
 at halfway and each team sets up in its own half. In Sevens two lines of
@@ -38,8 +49,8 @@ team's setup area.
 
 ### Settled interpretations
 
-DZ is loose or silent on these. Settled with Wayne's brother, who plays
-Sevens regularly (2026-12-19). See decision 0009.
+Settled with Wayne's brother, who plays Sevens regularly (2026-12-19), and
+confirmed for the kick-off by S22. See decision 0009.
 
 - **Setting up in your own end zone is allowed** in Sevens, as in 11s. DZ 94's
   wording ("between" the end zone and the line) does not exclude it.
@@ -49,22 +60,18 @@ Sevens regularly (2026-12-19). See decision 0009.
   nothing for Sevens. In Sevens, "receiving half" means everything beyond the
   kicking team's own line of scrimmage: the middle third plus the receiving
   team's third. `isKickTarget` implements this for both formats (in 11s it
-  is exactly the receiving half). The Third Season Sevens rules (Spike!
-  Journal 22) state the same thing explicitly.
+  is exactly the receiving half). S22 states this explicitly.
 
-### Do not import from the Third Season Sevens rules
+### Third Season Sevens changes to implement (S22)
 
-Spike! Journal 22 has a later Sevens ruleset. Several details differ from
-Death Zone 2021 and must not leak in while we are on Second Season: kick
-deviation rolled on two dice keeping the lower, longer throw-ins, a different
-Sevens injury table, flat-cost team re-rolls, a Veteran lineman, and new
-kick-off event and Prayers to Nuffle tables. Revisit only if the edition
-decision (0001) changes.
+These replace the Death Zone 2021 versions: kick deviation rolled on two dice
+keeping the lower, throw-ins of D6+2 squares, the Sevens injury tables
+(including a Stunty version), flat-cost team re-rolls, the Veteran lineman,
+and the Sevens kick-off event, Prayers to Nuffle and Argue the Call tables.
 
-### Other Sevens differences to cover later (DZ 91 to 96)
+### Other Sevens differences to cover later (S22)
 
-Team drafting limits, Sevens Prayers to Nuffle table, Sevens kick-off event
-table, Sevens injury table, inducement list. Leagues and advancement are out
+Team drafting limits and the inducement list. Leagues and advancement are out
 of scope.
 
 ## Game sequence

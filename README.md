@@ -7,7 +7,7 @@ risks, and occasionally making the kind of mistake a person would make.
 The end goal is a three.js / WebGPU game on top of this engine, for playing
 great matches against the AI and against other people.
 
-It is built on its own headless TypeScript rules engine (Second Season rules,
+It is built on its own headless TypeScript rules engine (Third Season rules,
 Sevens format first, with an 11s toggle). A browser viewer for playing against
 the bot and watching replays is deployed to GitHub Pages on every push to
 `main`.

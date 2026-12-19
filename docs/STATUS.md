@@ -3,6 +3,7 @@
 Update this file at the end of every session.
 
 **Phase:** 1, rules engine (foundations done, core next)
+**Edition:** Third Season (decision 0011)
 **Last updated:** 2026-12-19
 
 ## Done
@@ -26,16 +27,20 @@ Update this file at the end of every session.
 
 ## Next
 
-1. Phase 1 engine core: game state types, team rosters (one matchup, humans vs
+1. Get a Third Season core rules source into `reference/` (official book
+   preferred) and re-check every `verify` row in docs/RULES.md.
+2. Phase 1 engine core: game state types, team rosters (one matchup, humans vs
    orcs), setup, kick-off, move with dodge and going for it, block with block
    dice, pick-up, pass, catch, hand-off, armour and injury, turnovers,
    touchdowns, half and game end.
-2. Core skills: Block, Dodge, Sure Hands, Guard, Mighty Blow.
-3. Legal action generator and replay log; property tests (random legal games
+3. Core skills: Block, Dodge, Sure Hands, Guard, Mighty Blow.
+4. Legal action generator and replay log; property tests (random legal games
    never crash, state stays consistent).
 
 ## Known issues
 
+- Switched to Third Season; the 2020 books in `reference/` are superseded
+  and no official 2025 core rulebook is there yet.
 - Rulebook extracts come from fan-shared PDFs; the text extraction on some
   pages interleaves columns, so search both the layout and reading-order
   extracts when looking something up.
