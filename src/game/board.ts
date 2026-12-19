@@ -30,11 +30,26 @@ export interface Overlay {
   kind: 'chance' | 'count' | 'danger';
 }
 
+/** A chalked route: the squares walked and a die badge on each square that needs a roll. */
+export interface ChalkPath {
+  from: Square;
+  path: Square[];
+  rolls: { square: Square; need: number }[];
+  /** 'plan' is the coach's suggestion: dashed and amber. */
+  tone: 'move' | 'plan';
+}
+
 export interface BoardView {
   state: GameState;
   highlights: Highlight[];
   selected: string | null;
   overlay?: Overlay | null;
+  /** Reachable squares and the chance of getting there (1 = no rolls). */
+  reach?: { square: Square; chance: number }[];
+  chalk?: ChalkPath | null;
+  /** Squares to ring: a player the coach suggests, or the target of a preview. */
+  rings?: { square: Square; tone: 'plan' | 'target' }[];
+  hover?: Square | null;
 }
 
 /** Position without the team prefix: 'Human Blitzer' becomes 'Blitzer'. */
@@ -120,6 +135,7 @@ export class Board {
     for (const b of [f.wideZoneWidth, f.width - f.wideZoneWidth]) this.widthLine(b);
 
     if (view.overlay) this.drawOverlay(view.overlay);
+    if (view.reach) this.drawReach(view.reach);
 
     for (const h of view.highlights) {
       const p = this.px(h.square);
@@ -130,7 +146,15 @@ export class Board {
     const st = view.state;
     for (const pl of st.players) {
       if (pl.location !== 'pitch' || !pl.pos) continue;
-      this.drawPlayer(pl, pl.id === view.selected, st.phase === 'turn' && pl.side === st.active && pl.activated);
+      this.drawPlayer(pl, pl.id === view.selected, st.phase === 'turn' && pl.side === st.active && pl.activated && st.activation?.playerId !== pl.id);
+    }
+    for (const r of view.rings ?? []) this.drawRing(r.square, r.tone);
+    if (view.chalk) this.drawChalk(view.chalk);
+    if (view.hover) {
+      const p = this.px(view.hover);
+      ctx.strokeStyle = 'rgba(244, 240, 228, 0.55)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(p.x + 1.5, p.y + 1.5, cell - 3, cell - 3);
     }
     const carrier = st.ball.carrier ? st.players.find((p) => p.id === st.ball.carrier) : undefined;
     if (carrier?.pos) {
@@ -256,6 +280,121 @@ export class Board {
         }
       }
     ctx.restore();
+  }
+
+  /** Where the selected player can get to, washed by risk: chalk for certain, amber, then red. */
+  private drawReach(reach: { square: Square; chance: number }[]): void {
+    const { ctx, cell } = this;
+    ctx.save();
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = `600 ${Math.max(9, Math.round(cell * 0.24))}px system-ui, sans-serif`;
+    for (const r of reach) {
+      const p = this.px(r.square);
+      if (r.chance >= 0.999) {
+        ctx.fillStyle = 'rgba(244, 240, 228, 0.16)';
+        ctx.fillRect(p.x + 1, p.y + 1, cell - 2, cell - 2);
+        continue;
+      }
+      // Risky squares: darken a touch and mark with a coloured bar and number,
+      // so amber never mixes with the grass into brown.
+      const tone = r.chance >= 0.67 ? '#f0b43c' : '#ff7a5c';
+      ctx.fillStyle = 'rgba(10, 20, 10, 0.22)';
+      ctx.fillRect(p.x + 1, p.y + 1, cell - 2, cell - 2);
+      ctx.fillStyle = tone;
+      ctx.fillRect(p.x + 3, p.y + cell - 5, (cell - 6) * Math.max(0.08, r.chance), 2.5);
+      ctx.fillText(`${Math.round(r.chance * 100)}`, p.x + cell - 4, p.y + cell - 8);
+    }
+    ctx.restore();
+  }
+
+  /** The coach's chalk line: centre to centre, with a die on every square that needs a roll. */
+  private drawChalk(c: ChalkPath): void {
+    const { ctx, cell } = this;
+    const mid = (s: Square): { x: number; y: number } => {
+      const p = this.px(s);
+      return { x: p.x + cell / 2, y: p.y + cell / 2 };
+    };
+    const pts = [c.from, ...c.path].map(mid);
+    const plan = c.tone === 'plan';
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    // Two passes, slightly offset, give the line a hand-drawn chalk edge.
+    for (const [w, a, off] of [
+      [cell * 0.11, 0.35, 0.8],
+      [cell * 0.065, 0.95, 0],
+    ] as const) {
+      ctx.beginPath();
+      pts.forEach((q, i) => (i ? ctx.lineTo(q.x + off, q.y - off) : ctx.moveTo(q.x + off, q.y - off)));
+      ctx.lineWidth = w;
+      ctx.strokeStyle = plan ? `rgba(245, 190, 70, ${a})` : `rgba(244, 240, 228, ${a})`;
+      ctx.setLineDash(plan ? [cell * 0.18, cell * 0.14] : []);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    const end = pts.at(-1)!;
+    ctx.beginPath();
+    ctx.arc(end.x, end.y, cell * 0.13, 0, Math.PI * 2);
+    ctx.fillStyle = plan ? '#f5be46' : '#f4f0e4';
+    ctx.fill();
+    // Die badges: a small square die with the number needed.
+    const size = Math.max(16, cell * 0.42);
+    ctx.font = `700 ${Math.round(size * 0.5)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const seen = new Map<string, number>();
+    for (const r of c.rolls) {
+      const k = `${r.square.x},${r.square.y}`;
+      const n = seen.get(k) ?? 0;
+      seen.set(k, n + 1);
+      const p = this.px(r.square);
+      const x = p.x + cell * 0.08 + n * (size + 2);
+      const y = p.y + cell * 0.08;
+      ctx.fillStyle = '#f4f0e4';
+      ctx.strokeStyle = 'rgba(20, 22, 24, 0.7)';
+      ctx.lineWidth = 1;
+      this.roundRect(x, y, size, size, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = r.need >= 5 ? '#b3341f' : r.need >= 4 ? '#8a5a00' : '#1d2124';
+      ctx.fillText(`${r.need}+`, x + size / 2, y + size / 2 + 0.5);
+    }
+    ctx.restore();
+  }
+
+  private drawRing(s: Square, tone: 'plan' | 'target'): void {
+    const { ctx, cell } = this;
+    const p = this.px(s);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(p.x + cell / 2, p.y + cell / 2, cell * 0.45, 0, Math.PI * 2);
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = tone === 'plan' ? '#f5be46' : '#e0553f';
+    if (tone === 'plan') ctx.setLineDash([cell * 0.12, cell * 0.08]);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  private roundRect(x: number, y: number, w: number, h: number, r: number): void {
+    const { ctx } = this;
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  /** Pixel centre of a square, relative to the canvas (for HTML placed over the board). */
+  centre(s: Square): { x: number; y: number } {
+    const p = this.px(s);
+    return { x: p.x + this.cell / 2, y: p.y + this.cell / 2 };
+  }
+
+  get isVertical(): boolean {
+    return this.vertical;
   }
 
   private drawBall(x: number, y: number, r: number): void {

@@ -40,6 +40,15 @@ export class Session {
     if (follow) this.cursor = this.states.length - 1;
   }
 
+  /** Drop everything after state `length - 1` (for undo). The view moves to the new end. */
+  truncate(length: number): void {
+    if (length < 1 || length >= this.states.length) return;
+    this.states.length = length;
+    this.events.length = length;
+    this.replay.actions.length = length - 1;
+    this.cursor = length - 1;
+  }
+
   seek(index: number): void {
     this.cursor = Math.max(0, Math.min(this.states.length - 1, index));
   }
