@@ -14,9 +14,10 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "guard": "node scripts/guard-rulebook.mjs",
     "guard:all": "node scripts/guard-rulebook.mjs --all",
-    "tournament": "node --disable-warning=ExperimentalWarning src/harness/tournament.ts",
-    "tune": "node --disable-warning=ExperimentalWarning src/harness/tune.ts",
-    "eval": "node --disable-warning=ExperimentalWarning src/harness/eval.ts"
+    "tournament": "node --disable-warning=ExperimentalWarning src/league/tournament.ts",
+    "tune": "node --disable-warning=ExperimentalWarning src/league/tune.ts",
+    "eval": "node --disable-warning=ExperimentalWarning src/league/eval.ts",
+    "leaderboard": "node --disable-warning=ExperimentalWarning src/league/leaderboard.ts"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",

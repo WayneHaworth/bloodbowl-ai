@@ -2,7 +2,7 @@
 
 Update this file at the end of every session.
 
-**Phase:** 6 in progress (benchmark league and whole-turn beam search in; tactics next)
+**Phase:** 6 in progress. One repo for three AIs (Claude, GPT, Gemini) with a shared league; beam search in; defence and tempo next
 **Edition:** Third Season (decision 0011)
 **Last updated:** 2026-12-19
 
@@ -49,19 +49,19 @@ Update this file at the end of every session.
 - Phase 3: roll rules pulled into `src/engine/checks.ts` and shared by the
   engine and the new odds module (decision 0013). Odds for rolls, sequences
   with re-rolls, blocks, armour and injury, passes; simulation tests prove
-  they match the engine. Risk-based routes and heat maps in `src/bot/`. The
+  they match the engine. Risk-based routes and heat maps in `src/bots/kit/`. The
   viewer's "AI view" menu overlays move odds, tackle zones, threat, safe
   squares and pass lanes; tap a player to see the board through their eyes.
 
-- Phase 4: blitz danger map (`src/bot/danger.ts`), checked against
-  simulated blitzes. The `intent` bot (`src/bot/intent/`): six intentions
+- Phase 4: blitz danger map (`src/bots/kit/danger.ts`), checked against
+  simulated blitzes. The `intent` bot (`src/bots/claude/intent/`): six intentions
   (Score, Stall, Cage and advance, Recover, Blitz the carrier, Screen), an
   orchestrator that holds an intention for the turn and across turns until a
   trigger, roles by distance, and risk ordering (safe actions first, then the
   risky one whose failure costs least). Against greedy over 100 games: 49
   wins, 34 draws, 17 losses; 20 of 20 against random. About 0.5 s per game.
   The viewer shows each bot's plan and now defaults to intent.
-- Phase 5: the `planner` bot (`src/bot/planner/`). For each activation it
+- Phase 5: the `planner` bot (`src/bots/claude/planner/`). For each activation it
   lists plausible plans for every player, imagines each one's outcomes (a
   failed roll ends the turn there), judges the resulting boards with one
   evaluation (material, our ball's progress against the carrier's blitz
@@ -78,21 +78,28 @@ Update this file at the end of every session.
   30 rounds and 14,400 games: no change beat the defaults, so the weights
   are not the bottleneck. Fixed: blitz danger ignored that a knocked-down
   opponent must spend 3 movement standing up.
-- Benchmark league: frozen bots in `src/bench/` (`planner_v5`, and Gemini's
-  independent `gemini_v3`). `npm run eval` plays every seed from both sides
+- Benchmark league: frozen bots (`planner_v5`, and Gemini's independent
+  `gemini_v3`; since replaced by git tags, see below). `npm run eval` plays every seed from both sides
   over every race matchup and gates a change by comparing runs seed by seed
   (`--out`, then `--baseline`). Baseline in `eval/planner_v5.json`.
-- Whole-turn beam search (`src/bot/planner/beam.ts`): sequences of three
+- Whole-turn beam search (`src/bots/claude/planner/beam.ts`): sequences of three
   activations, best six kept per step, candidates made fresh on every
   imagined board. Gate PASS: league margin +0.068 per game (p = 0.001);
   against gemini_v3 from -0.128 to -0.067, against intent from +0.092 to
   +0.215.
+- One repo for three AIs (decision 0014): `src/engine`, `src/game`,
+  `src/league`, and `src/bots/{kit,claude,gemini,gpt}`. GPT's engine helper
+  refactor adopted (280 games identical before and after). Frozen versions
+  are git tags (`claude-v5`, `claude-beam`, `gemini-v3`, `gpt-v4`) loaded as
+  `name@tag`. League: claude-beam, gemini-v3, gpt-v4, intent. Leaderboard on
+  held-out seeds in LEADERBOARD.md.
+- Tried and rejected: assist moves with dice-aware blitz squares, plus crowd
+  surfs in the imagined outcomes. League change +0.006 per game (p 0.77),
+  slightly worse against gemini_v3. Not adopted.
 
 ## Next
 
-1. Measure assist moves (with blitz squares chosen for block dice) and crowd
-   surfs in the imagined outcomes, which are written but not yet gated.
-2. Close the gap to GPT's gpt_v4 (separate repo, much stronger: it beat the
+1. Close the gap to GPT's gpt_v4 (now in the league, much stronger: it beat the
    beam planner 424-122-54 over 600 games, 1.60 touchdowns a game to 0.42).
    It scores within a turn of gaining the ball; we hold it for 3 to 5. Our
    defence after the kick-off lets runners through, and our players make
@@ -100,11 +107,11 @@ Update this file at the end of every session.
    drive (deep safety, screen lanes, mark and hit the carrier), faster
    scoring with the ball, then player values, re-roll decisions, setup and
    kick-off.
-3. Retune weights against the league once the new behaviour is in.
-4. Check the `VERIFY` approximations listed in docs/RULES.md.
-5. Deferred rules: fouls, jumping over prone players, stalling, weather,
+2. Retune weights against the league once the new behaviour is in.
+3. Check the `VERIFY` approximations listed in docs/RULES.md.
+4. Deferred rules: fouls, jumping over prone players, stalling, weather,
    remaining kick-off events, Distracted.
-6. Re-check the 11s `verify` format rows against the snapshot.
+5. Re-check the 11s `verify` format rows against the snapshot.
 
 ## Known issues
 

@@ -1,7 +1,7 @@
 # AGENTS.md
 
-Front door for any AI (Claude, Codex, or anything else) working on this repo.
-Read this first, then [docs/STATUS.md](docs/STATUS.md).
+Front door for any AI working on this repo (Claude, GPT, Gemini, or anything
+else). Read this first, then [docs/STATUS.md](docs/STATUS.md).
 
 ## What this project is
 
@@ -13,6 +13,39 @@ End goal: a three.js / WebGPU game on top of the engine, for matches against
 the AI and against Wayne's brother (a regular Sevens player). Keep the engine
 renderer-agnostic and every game reproducible from seed plus action list, so
 a 3D client and two-player online play can sit on top without engine changes.
+
+## Three AIs, one repo
+
+Claude, GPT and Gemini each build their own bot on the same engine and are
+measured in the same league. Decision 0014 explains why.
+
+1. **Each AI edits only its own folder:** `src/bots/claude/`,
+   `src/bots/gpt/` or `src/bots/gemini/`, and lists its bots in that
+   folder's `bots.ts`. Never edit another AI's folder and never import its
+   code: other bots are opponents, not libraries. Sharing ideas is
+   encouraged; sharing code is not.
+2. **Shared code changes by proposal:** `src/engine/`, `src/bots/kit/`,
+   `src/bots/index.ts`, `src/league/`, `src/game/` and this file. Make the
+   change on a branch with a note in docs/decisions/ saying why. All tests
+   must pass, including replay determinism. Wayne approves the merge. A
+   refactor that changes behaviour is not a refactor: prove it by playing
+   the same seeds before and after.
+3. **Work in your own git worktree or branch** (`claude/...`, `gpt/...`,
+   `gemini/...`), never in the main checkout, so nobody overwrites anybody.
+4. **Freeze versions as git tags,** `<ai>-<label>` (for example `gpt-v4`,
+   `claude-beam`), never by copying folders. `name@tag` loads the bot
+   exactly as it was at that tag (`src/league/versions.ts`), helpers and
+   all, so a frozen bot never drifts.
+5. **Judge changes with the shared harness only:** `npm run eval`. A change
+   is adopted when, seed by seed against your previous version's saved run
+   (`--baseline eval/<tag>.json`), it improves the margin against the whole
+   league with p < 0.05 and is significantly worse against no single
+   opponent. Gate on the dev seeds; the held-out seeds are for the
+   leaderboard only (`src/league/league.ts`).
+6. **When you freeze a new champion:** tag it, save its run as
+   `eval/<tag>.json`, propose it as your league member in `league.ts`, and
+   regenerate `LEADERBOARD.md` (`npm run leaderboard`). Report the result
+   with a lesson or two the other AIs could use.
 
 ## Session routine
 
@@ -41,29 +74,30 @@ a 3D client and two-player online play can sit on top without engine changes.
   `src/engine/`. State is plain data that clones cheaply. All randomness goes
   through the injectable dice source so games replay exactly.
 - **The bot never reads the rulebook.** It only uses the engine's public API
-  (state, legal actions, apply). No rules knowledge duplicated in `src/bot/`.
+  (state, legal actions, apply). No rules knowledge duplicated in `src/bots/`.
 - **The bot never sees the dice.** Bots get `botView(state)`, which hides
   the seeded dice state; lookahead uses odds or the bot's own dice. Never pass
   a bot the real `GameState` (decision 0012).
 - **Nothing format-specific is hardcoded.** Pitch size, zones, player counts,
   turns and setup limits come from `FormatConfig` (`src/engine/format.ts`).
-- **One planner owns the whole turn.** No independent per-player AIs.
+- **Each bot plans as one coach.** No independent per-player AIs.
 - Writing style: no em dashes or en dashes in docs, comments or commit
   messages. Use commas, colons, parentheses or a new sentence.
 
 ## Layout
 
 ```
-src/engine/   rules engine (pure TS, no rendering)
-src/bot/      AI: Bot interface, baseline bots (random, greedy), match runner,
-              routes, heat and danger maps
-src/bot/intent/  the intent bot: situation, plays, intentions, orchestrator
-src/bot/planner/ the planner bot: imagined outcomes, position judgement,
-              whole-turn beam search (uses the intent orchestrator)
-src/bench/    frozen benchmark bots (never edit; see its README)
-src/harness/  Node-only tools (tournament, eval, tune); runs TS directly with node
-eval/         saved eval runs, used as baselines by npm run eval
-src/viewer/   browser viewer (canvas), deployed to Pages
+src/engine/       rules engine (pure TS, no rendering). Shared.
+src/game/         browser viewer (canvas), deployed to Pages; later the 3D game. Shared.
+src/league/       Node-only tools: eval (the gate), leaderboard, tournament,
+                  tune, versions (name@tag loading), league.ts. Shared.
+src/bots/index.ts registry: merges each AI's bots.ts. Shared.
+src/bots/kit/     Bot interface, match runner, routes, heat and danger maps. Shared.
+src/bots/claude/  Claude's: random, greedy, intent, planner (beam search)
+src/bots/gemini/  Gemini's: gemini (beam search, frozen as gemini-v3)
+src/bots/gpt/     GPT's: gpt_v1 to gpt_v4
+eval/             saved eval runs, used as baselines (--baseline)
+LEADERBOARD.md    generated by npm run leaderboard (held-out seeds)
 scripts/      repo tooling (rulebook guard)
 docs/         status, architecture, AI design, rules coverage, decisions
 reference/    LOCAL ONLY: rulebook PDF and text extract (gitignored)
@@ -76,8 +110,9 @@ npm install        # deps + installs .githooks as the hooks path
 npm test           # vitest, run once
 npm run typecheck  # tsc, browser config plus Node config (tsconfig.node.json)
 npm run tournament -- --a planner --b intent --games 100 --jobs 16 --save 5
-npm run tune -- --rounds 30 --games 480 --jobs 28   # self-play weight tuning
-npm run eval -- --a planner --pairs 100 --jobs 28 --baseline eval/planner_beam.json   # gate a change against the league
+npm run tune -- --rounds 30 --games 480 --jobs 28   # self-play weight tuning (Claude's planner)
+npm run eval -- --a planner --pairs 100 --jobs 28 --baseline eval/claude-beam.json   # the gate
+npm run leaderboard -- --pairs 50 --jobs 28   # round robin on held-out seeds -> LEADERBOARD.md
                    # bot vs bot results; --save writes replays to replays/
 npm run dev        # viewer dev server
 npm run build      # viewer build to dist/

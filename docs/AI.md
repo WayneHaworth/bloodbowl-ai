@@ -30,9 +30,9 @@ One planner owns the whole turn. No per-player AIs.
   chances with the chooser picking well, armour and injury chances, pass
   accuracy, interception risk and catch chances. Checked against the engine
   by simulation.
-- Routes (`src/bot/pathfind.ts`): safest route to every reachable square,
+- Routes (`src/bots/kit/pathfind.ts`): safest route to every reachable square,
   with its chance, dodges and rushes. About 1 ms per player.
-- Heat maps (`src/bot/heat.ts`): tackle zones, threat next turn (who could
+- Heat maps (`src/bots/kit/heat.ts`): tackle zones, threat next turn (who could
   get next to a square), safe squares, pass lanes.
 - The viewer's "AI view" draws any of these over the pitch, for the selected
   player or the side to act.
@@ -42,7 +42,7 @@ One planner owns the whole turn. No per-player AIs.
 
 ## Phase 4: intentions and orchestrator (built)
 
-**Blitz danger (built):** `src/bot/danger.ts` gives, for any player and
+**Blitz danger (built):** `src/bots/kit/danger.ts` gives, for any player and
 square, the chance that player is knocked down there during the opponent's
 next turn. Opponents already adjacent may each Block; one other opponent may
 Blitz, arriving by its safest route (rushes and dodges priced) with movement
@@ -79,7 +79,7 @@ the viewer, so a replay explains what the bot was trying to do.
 player takes a cage corner), never by roster number, which is the greedy
 bot's biggest tell.
 
-**Built.** `src/bot/intent/`: `situation.ts` (what the orchestrator reads),
+**Built.** `src/bots/claude/intent/`: `situation.ts` (what the orchestrator reads),
 `plays.ts` (candidate activations with chance and expected value, in
 "touchdown = 10" units set by hand until Phase 6), `intentions.ts`,
 `orchestrator.ts` and `index.ts` (the bot and its risk ordering). Positioning
@@ -94,7 +94,7 @@ expected value.
 
 ## Phase 5: turn planner (built)
 
-`src/bot/planner/`. The orchestrator still picks the intention (it decides
+`src/bots/claude/planner/`. The orchestrator still picks the intention (it decides
 stalling and explains the plan); the planner decides the actions.
 
 - `imagine.ts`: each plan (activate a player, walk a route, finish with a
@@ -118,16 +118,16 @@ blitzes on cage guards rather than only the carrier.
 **Prompts.** Mid-action questions (which block die, where to push, whether
 to follow up) are judged the same way: the planner compares the boards each
 choice leaves. Re-roll prompts still use the shared rules in
-`src/bot/prompts.ts`, which greedy and intent keep using for all prompts.
+`src/bots/claude/prompts.ts`, which greedy and intent keep using for all prompts.
 
 ## Phase 6: self-play tuning
 
 Every number in the planner's judgement lives in `Weights`
-(`src/bot/planner/evaluate.ts`) with bounds in `TUNABLE`. `npm run tune`
-runs a noisy hill climber (`src/harness/tune.ts`): each round nudges two or
+(`src/bots/claude/planner/evaluate.ts`) with bounds in `TUNABLE`. `npm run tune`
+runs a noisy hill climber (`src/league/tune.ts`): each round nudges two or
 three weights, plays the nudged planner against the current best over
 paired seeds (each seed from both sides) on worker threads
-(`src/harness/pool.ts`), and keeps the nudge only if its average touchdown
+(`src/league/pool.ts`), and keeps the nudge only if its average touchdown
 margin is more than two standard errors above zero. Touchdown margin
 rather than wins because planner games are mostly draws. Results go to
 `tuning/best.json` and `tuning/log.jsonl`; adopted weights are copied into
@@ -150,9 +150,10 @@ changes numbers, not behaviours the judgement cannot express.
 ## Benchmark league and beam search
 
 Changes are judged against fixed opponents, not against themselves:
-`src/bench/` holds frozen bots (our `planner_v5` and Gemini's `gemini_v3`),
-and `npm run eval` plays each seed from both sides across every race
-matchup. A change is adopted when, seed by seed against the previous run,
+the league (`src/league/league.ts`) holds frozen bots loaded from git tags
+(`planner@claude-beam`, Gemini's `gemini@gemini-v3`, GPT's `gpt_v4@gpt-v4`,
+`intent@claude-beam`), and `npm run eval` plays each seed from both sides
+across every race matchup. A change is adopted when, seed by seed against the previous run,
 it improves the league margin with p < 0.05 and gets significantly worse
 against no single opponent.
 

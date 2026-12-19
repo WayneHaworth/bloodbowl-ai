@@ -11,5 +11,7 @@ coverage/
 .DS_Store
 .vite/
 
-# Harness output
+# League output
 replays/
+# Frozen bot versions exported from git tags (src/league/versions.ts)
+.league/

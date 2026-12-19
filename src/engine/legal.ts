@@ -4,7 +4,7 @@
 import { setupValid } from './game.ts';
 import { passRange } from './geometry.ts';
 import { distance, isKickTarget, isSetupArea, neighbours, onPitch, sq, type Side, type Square } from './pitch.ts';
-import { ballLoose, carrier, effMa, hasTackleZone, onPitchPlayers, other, player, playerAt } from './state.ts';
+import { ballLoose, carrier, effMa, rushAllowance, standCost, blitzCost, hasTackleZone, onPitchPlayers, other, player, playerAt } from './state.ts';
 import type { Action, GameState } from './types.ts';
 
 /** The side that must act next (prompt owner, setup side, kicker or active team). */
@@ -121,7 +121,7 @@ function turnActions(state: GameState): Action[] {
       for (const q of enemies) if (q.pos && distance(p.pos, q.pos) === 1) out.push({ type: 'activate', playerId: p.id, kind: 'block', target: q.id });
     }
     if (!team.blitzUsed) {
-      const reach = effMa(p) + 2 + 1 - (p.stance === 'prone' ? 3 : 0);
+      const reach = effMa(p) + rushAllowance(p) + blitzCost - (p.stance === 'prone' ? standCost(p) : 0);
       for (const q of enemies) if (q.pos && distance(p.pos, q.pos) <= reach) out.push({ type: 'activate', playerId: p.id, kind: 'blitz', target: q.id });
     }
     const ballInReach = c?.id === p.id || loose;

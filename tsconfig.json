@@ -17,5 +17,5 @@
     "types": ["vite/client"]
   },
   "include": ["src"],
-  "exclude": ["src/harness"]
+  "exclude": ["src/league"]
 }

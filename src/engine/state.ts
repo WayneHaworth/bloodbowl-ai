@@ -24,6 +24,12 @@ export const hasSkill = (p: Player, s: SkillName): boolean => p.skills.includes(
 export const hasTackleZone = (p: Player): boolean => p.location === 'pitch' && p.stance === 'standing';
 
 export const effMa = (p: Player): number => Math.max(1, p.ma + p.maMod);
+export const rushAllowance = (_p: Player): number => 2;
+export const standCost = (_p: Player): number => 3;
+export const blitzCost = 1;
+export const movementLeft = (p: Player): number =>
+  Math.max(0, effMa(p) - (p.stance === 'prone' ? standCost(p) : 0));
+
 export const effAv = (p: Player): number => p.av + p.avMod;
 
 /** Opposition players with a tackle zone covering square `s` (relative to `side`). */

@@ -53,7 +53,7 @@ import {
   blockDiceCount,
   carrier,
   effAv,
-  effMa,
+  effMa, movementLeft, standCost, rushAllowance, blitzCost,
   hasSkill,
   hasTackleZone,
   markersOf,
@@ -329,7 +329,7 @@ function activate(ctx: Ctx, playerId: string, kind: ActionKind, target: string |
   if (kind === 'pass') team.passUsed = true;
   if (kind === 'handoff') team.handoffUsed = true;
   if (kind === 'secure') team.secureUsed = true;
-  state.activation = { playerId, kind, maLeft: effMa(p), rushesLeft: 2, blitzTarget: kind === 'blitz' ? (target ?? null) : null, blocked: false };
+  state.activation = { playerId, kind, maLeft: effMa(p), rushesLeft: rushAllowance(p), blitzTarget: kind === 'blitz' ? (target ?? null) : null, blocked: false };
   if (kind === 'block') {
     const t = target ? player(state, target) : undefined;
     if (!t || t.side === p.side || t.stance !== 'standing' || !t.pos || !p.pos || distance(p.pos, t.pos) !== 1 || p.stance !== 'standing') {
@@ -482,13 +482,13 @@ const procStandUp = (ctx: Ctx, proc: Proc): StepResult => {
   const act = state.activation;
   if (!act) return 'done';
   if (proc.stage === 'start') {
-    if (effMa(p) <= 2) {
+    if (effMa(p) < standCost(p)) {
       proc.stage = 'rolled';
       pushTest(state, p.id, 'standup', 0);
       return 'wait';
     }
+    act.maLeft = movementLeft(p);
     p.stance = 'standing';
-    act.maLeft = effMa(p) - 3;
     ctx.events.push({ type: 'status', playerId: p.id, stance: 'standing' });
     return 'done';
   }
@@ -874,13 +874,13 @@ const procBlitzBlock = (ctx: Ctx, proc: Proc): StepResult => {
   if (!act) return 'done';
   if (proc.stage === 'start') {
     if (!p.pos || !target.pos || distance(p.pos, target.pos) !== 1 || target.stance !== 'standing') throw new Error('Blitz target not in reach');
-    if (act.maLeft > 0) {
-      act.maLeft--;
+    if (act.maLeft >= blitzCost) {
+      act.maLeft -= blitzCost;
       proc.stage = 'block';
       return 'wait';
     }
-    if (act.rushesLeft <= 0) throw new Error('No movement left to block');
-    act.rushesLeft--;
+    if (act.rushesLeft < blitzCost) throw new Error('No movement left to block');
+    act.rushesLeft -= blitzCost;
     proc.stage = 'afterRush';
     pushTest(state, p.id, 'rush', 0);
     return 'wait';

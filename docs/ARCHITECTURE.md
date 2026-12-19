@@ -40,11 +40,23 @@ Headless, pure TypeScript. No DOM, canvas, timers or Node-only APIs.
 the away end zone). `y` runs across it (0 is one sideline). Squares are
 `{ x, y }` with integer coordinates.
 
-## Bot (`src/bot/`)
+## Bots (`src/bots/`)
 
-See [AI.md](AI.md). Only uses the engine's public API.
+One folder per AI (`claude/`, `gemini/`, `gpt/`), each listing its bots in a
+`bots.ts` that the registry (`index.ts`) merges. `kit/` holds what bots
+share: the `Bot` interface, the match runner, routes, heat and danger maps.
+Bots only use the engine's public API and the bot view. Claude's design is
+in [AI.md](AI.md).
 
-## Viewer (`src/viewer/`)
+## League (`src/league/`)
+
+Node-only tools that measure bots: `eval` (paired-seed gate against the
+league), `leaderboard` (round robin on held-out seeds), `tournament`,
+`tune`, and `versions` (loads `name@tag`, a bot frozen at a git tag,
+exported into the ignored `.league/` folder). `league.ts` names the league
+and the seed ranges.
+
+## Viewer (`src/game/`)
 
 Vite app, 2D canvas, deployed to GitHub Pages from `main`. Modes (Phase 2):
 play vs bot, watch bot vs bot, replay scrubber. Must work on a phone.
