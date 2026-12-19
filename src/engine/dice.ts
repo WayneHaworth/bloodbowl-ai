@@ -61,8 +61,10 @@ abstract class BaseDice implements Dice {
 
 export class SeededDice extends BaseDice {
   /** The state object is shared, not copied: store it in game state to keep replays exact. */
-  constructor(public readonly state: RngState) {
+  readonly state: RngState;
+  constructor(state: RngState) {
     super();
+    this.state = state;
   }
 
   static fromSeed(seed: number): SeededDice {

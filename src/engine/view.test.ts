@@ -1,7 +1,7 @@
 // A bot must not be able to read future dice rolls (decision 0012).
 
 import { describe, expect, it } from 'vitest';
-import { HUMAN_SEVENS, ORC_SEVENS, SEVENS, SeededDice, apply, botView, legalActions, newGame, seedRng, type GameState } from './index';
+import { HUMAN_SEVENS, ORC_SEVENS, SEVENS, SeededDice, apply, botView, legalActions, newGame, seedRng, type GameState } from './index.ts';
 
 const start = (): GameState => newGame({ format: SEVENS, home: HUMAN_SEVENS, away: ORC_SEVENS, seed: 7 });
 

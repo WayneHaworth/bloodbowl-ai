@@ -3,9 +3,9 @@
 // Everything here must stay JSON-serialisable: no classes, no functions, no
 // Maps or Sets. The planner clones states thousands of times per turn.
 
-import type { RngState } from './dice';
-import type { FormatConfig } from './format';
-import type { Side, Square } from './pitch';
+import type { BlockFace, RngState } from './dice.ts';
+import type { FormatConfig } from './format.ts';
+import type { Side, Square } from './pitch.ts';
 
 export type SkillName =
   | 'Block'
@@ -99,8 +99,8 @@ export type RerollSource = 'team' | 'skill' | 'veteran';
 
 export type Prompt =
   | { kind: 'reroll'; side: Side; playerId: string; roll: string; options: RerollSource[] }
-  | { kind: 'blockReroll'; side: Side; options: RerollSource[]; dice: string[] }
-  | { kind: 'blockDie'; side: Side; dice: string[] }
+  | { kind: 'blockReroll'; side: Side; attackerId: string; targetId: string; options: RerollSource[]; dice: BlockFace[] }
+  | { kind: 'blockDie'; side: Side; attackerId: string; targetId: string; dice: BlockFace[] }
   | { kind: 'push'; side: Side; playerId: string; squares: Square[] }
   | { kind: 'followUp'; side: Side; playerId: string; square: Square }
   | { kind: 'touchback'; side: Side; playerIds: string[]; squares: Square[] };

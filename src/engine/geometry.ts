@@ -1,8 +1,8 @@
 // Rules geometry: direction templates, push squares, pass ranges and the
 // interception corridor. Board state queries live in state.ts.
 
-import type { FormatConfig } from './format';
-import { onPitch, sq, type Square } from './pitch';
+import type { FormatConfig } from './format.ts';
+import { onPitch, sq, type Square } from './pitch.ts';
 
 /**
  * Random direction template, indexed by a D8 roll (1 to 8):

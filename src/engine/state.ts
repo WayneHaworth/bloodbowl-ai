@@ -1,7 +1,7 @@
 // Read-only queries over GameState. Shared by the engine and (later) the bot.
 
-import { distance, sameSquare, type Side, type Square } from './pitch';
-import type { GameState, Player, SkillName } from './types';
+import { distance, sameSquare, type Side, type Square } from './pitch.ts';
+import type { GameState, Player, SkillName } from './types.ts';
 
 export const other = (s: Side): Side => (s === 'home' ? 'away' : 'home');
 

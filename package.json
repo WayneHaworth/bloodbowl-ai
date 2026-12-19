@@ -11,11 +11,13 @@
     "build": "vite build",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "guard": "node scripts/guard-rulebook.mjs",
-    "guard:all": "node scripts/guard-rulebook.mjs --all"
+    "guard:all": "node scripts/guard-rulebook.mjs --all",
+    "tournament": "node --disable-warning=ExperimentalWarning src/harness/tournament.ts"
   },
   "devDependencies": {
+    "@types/node": "^24.19.5",
     "typescript": "^7.1.2",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"

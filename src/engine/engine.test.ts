@@ -17,7 +17,7 @@ import {
   sq,
   validateFormat,
   type FormatConfig,
-} from './index';
+} from './index.ts';
 
 describe('formats', () => {
   it.each([SEVENS, ELEVENS])('$name preset is valid', (f) => {

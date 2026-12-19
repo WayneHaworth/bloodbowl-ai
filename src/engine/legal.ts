@@ -1,11 +1,11 @@
 // Legal action generator. Every option offered here must be accepted by
 // apply(); the random-game tests enforce that.
 
-import { setupValid } from './game';
-import { passRange } from './geometry';
-import { distance, isKickTarget, isSetupArea, neighbours, onPitch, sq, type Side, type Square } from './pitch';
-import { ballLoose, carrier, effMa, hasTackleZone, onPitchPlayers, other, player, playerAt } from './state';
-import type { Action, GameState } from './types';
+import { setupValid } from './game.ts';
+import { passRange } from './geometry.ts';
+import { distance, isKickTarget, isSetupArea, neighbours, onPitch, sq, type Side, type Square } from './pitch.ts';
+import { ballLoose, carrier, effMa, hasTackleZone, onPitchPlayers, other, player, playerAt } from './state.ts';
+import type { Action, GameState } from './types.ts';
 
 /** The side that must act next (prompt owner, setup side, kicker or active team). */
 export function actingSide(state: GameState): Side {

@@ -7,8 +7,8 @@
 //
 // Rules are described in docs/RULES.md. Nothing here quotes the rulebook.
 
-import { SeededDice, type BlockFace, type Dice } from './dice';
-import type { FormatConfig } from './format';
+import { SeededDice, type BlockFace, type Dice } from './dice.ts';
+import type { FormatConfig } from './format.ts';
 import {
   D8_DIRECTIONS,
   PASS_MODIFIER,
@@ -18,7 +18,7 @@ import {
   stepsFrom,
   throwInDirections,
   underRuler,
-} from './geometry';
+} from './geometry.ts';
 import {
   distance,
   isKickTarget,
@@ -33,8 +33,8 @@ import {
   wideZoneIndex,
   type Side,
   type Square,
-} from './pitch';
-import { buildTeam, type TeamList } from './rosters';
+} from './pitch.ts';
+import { buildTeam, type TeamList } from './rosters.ts';
 import {
   ballLoose,
   blockDiceCount,
@@ -48,8 +48,8 @@ import {
   other,
   player,
   playerAt,
-} from './state';
-import type { Action, ActionKind, GameEvent, GameState, Player, Proc, RerollSource } from './types';
+} from './state.ts';
+import type { Action, ActionKind, GameEvent, GameState, Player, Proc, RerollSource } from './types.ts';
 
 interface Ctx {
   state: GameState;
@@ -954,7 +954,7 @@ const procBlock = (ctx: Ctx, proc: Proc): StepResult => {
         if (attacker.veteran && !attacker.veteranUsed) options.push('veteran');
         if (options.length > 0 && !blockIsGood(attacker, target, faces, proc['chooser'])) {
           proc.stage = 'awaitReroll';
-          state.prompt = { kind: 'blockReroll', side: attacker.side, options, dice: faces };
+          state.prompt = { kind: 'blockReroll', side: attacker.side, attackerId: attacker.id, targetId: target.id, options, dice: faces };
           return 'wait';
         }
       }
@@ -979,7 +979,7 @@ const procBlock = (ctx: Ctx, proc: Proc): StepResult => {
         return 'wait';
       }
       proc.stage = 'awaitChoice';
-      state.prompt = { kind: 'blockDie', side: proc['chooser'], dice: faces };
+      state.prompt = { kind: 'blockDie', side: proc['chooser'], attackerId: attacker.id, targetId: target.id, dice: faces };
       return 'wait';
     }
     case 'awaitChoice': {

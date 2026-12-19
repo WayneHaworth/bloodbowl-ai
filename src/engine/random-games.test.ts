@@ -15,7 +15,7 @@ import {
   type Action,
   type FormatConfig,
   type GameState,
-} from './index';
+} from './index.ts';
 
 function checkInvariants(state: GameState): void {
   const f = state.format;

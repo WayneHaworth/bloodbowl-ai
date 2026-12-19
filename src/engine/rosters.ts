@@ -3,8 +3,8 @@
 // Only positions whose skills the engine implements are used in the default
 // teams. Profiles come from the team rosters (see docs/RULES.md, Teams).
 
-import type { Side } from './pitch';
-import type { Player, SkillName, TeamState } from './types';
+import type { Side } from './pitch.ts';
+import type { Player, SkillName, TeamState } from './types.ts';
 
 export interface PositionDef {
   name: string;
@@ -122,3 +122,9 @@ export function buildTeam(side: Side, list: TeamList, sevensVeteran: boolean): {
   };
   return { team, players };
 }
+
+/** Team lists by key, as used in replays and the harness. */
+export const TEAM_LISTS: Readonly<Record<string, TeamList>> = {
+  human: HUMAN_SEVENS,
+  orc: ORC_SEVENS,
+};

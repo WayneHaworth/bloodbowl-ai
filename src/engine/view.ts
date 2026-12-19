@@ -6,7 +6,7 @@
 // predict every future roll. A bot must never get that, so bots receive a
 // view with the dice removed. See docs/decisions/0012-bots-cannot-see-dice.md.
 
-import type { GameState } from './types';
+import type { GameState } from './types.ts';
 
 /** A game state with the dice hidden. Safe to give to a bot. */
 export type BotView = GameState & { rng: null };

@@ -1,8 +1,8 @@
 // Scenario tests for individual rules, using scripted dice.
 
 import { describe, expect, it } from 'vitest';
-import { ScriptedDice, apply, blockRolls, legalActions, player, sq, type Action, type GameState } from './index';
-import { scenario } from './scenario';
+import { ScriptedDice, apply, blockRolls, legalActions, player, sq, type Action, type GameState } from './index.ts';
+import { scenario } from './scenario.ts';
 
 /** Apply a sequence of actions with one scripted dice queue; returns the final state and all events. */
 function play(state: GameState, actions: Action[], rolls: number[] = []) {

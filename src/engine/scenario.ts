@@ -1,11 +1,11 @@
 // Test helper: build a mid-turn position directly, without playing a drive.
 // Lives outside the engine API; only tests import it.
 
-import { HUMAN_SEVENS, ORC_SEVENS } from './rosters';
-import { SEVENS, type FormatConfig } from './format';
-import { newGame } from './game';
-import { sq, type Side } from './pitch';
-import type { GameState, Player, SkillName } from './types';
+import { HUMAN_SEVENS, ORC_SEVENS } from './rosters.ts';
+import { SEVENS, type FormatConfig } from './format.ts';
+import { newGame } from './game.ts';
+import { sq, type Side } from './pitch.ts';
+import type { GameState, Player, SkillName } from './types.ts';
 
 export interface Placement {
   id: string;

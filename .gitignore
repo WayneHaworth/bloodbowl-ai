@@ -10,3 +10,6 @@ coverage/
 *.log
 .DS_Store
 .vite/
+
+# Harness output
+replays/

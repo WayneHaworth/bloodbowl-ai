@@ -4,7 +4,7 @@
 // across (0 = one sideline). The home team defends x = 0 and scores at the
 // far end; the away team the reverse.
 
-import type { FormatConfig } from './format';
+import type { FormatConfig } from './format.ts';
 
 export interface Square {
   readonly x: number;
