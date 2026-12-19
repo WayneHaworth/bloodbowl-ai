@@ -220,7 +220,7 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
     stand.name = player.id;
     const rim = rims[player.side].clone();
     rim.position.y = .016;
-    const body = miniature(player, used);
+    const body = miniature(player, used, s.players);
     if (player.pos) at(stand, player.pos, 0);
     else {
       const { x, z } = tray(s.format, player.side === 'home', look.printed);
@@ -243,7 +243,10 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
       const sign = player.stance === 'prone' ? -1 : 1;
       body.rotation.x = sign * Math.PI / 2;
       body.scale.setScalar(.68);
-      body.position.set(0, .31 + sign * .06, -sign * .47);
+      // Rest on the nearest part of this sculpt, including a trailing boot.
+      const bounds = body.geometry.boundingBox!;
+      const support = sign > 0 ? bounds.max.z : -bounds.min.z;
+      body.position.set(0, support * body.scale.y + .003, -sign * .47);
     }
     if (player.id === s.ball.carrier) holder = stand;
     if (player.id === view.selected) {

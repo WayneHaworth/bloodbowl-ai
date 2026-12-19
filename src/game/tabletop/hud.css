@@ -194,10 +194,20 @@ body.immersive {
 }
 .portrait strong { font: italic bold 3.4rem Georgia, serif; position: absolute; right: 8px; top: 3px; opacity: .36; color: var(--team); }
 .portrait::after { content: ''; position: absolute; inset: 0; background: var(--model) center top / auto 145% no-repeat; filter: drop-shadow(0 3px 7px #0007); }
-[data-sculpt=rifleman] { --model: url('./models/rifleman.png'); }
-[data-sculpt=sergeant] { --model: url('./models/sergeant.png'); }
-[data-sculpt=hook-runner] { --model: url('./models/hook-runner.png'); }
-[data-sculpt=foreman] { --model: url('./models/foreman.png'); }
+[data-sculpt=lineman] { --model: url('./models/lineman.png'); }
+[data-sculpt=blitzer] { --model: url('./models/blitzer.png'); }
+[data-sculpt=rush] { --model: url('./models/rush.png'); }
+[data-sculpt=tackle] { --model: url('./models/tackle.png'); }
+[data-sculpt=guard] { --model: url('./models/guard.png'); }
+[data-sculpt=thrower] { --model: url('./models/thrower.png'); }
+[data-sculpt=catcher] { --model: url('./models/catcher.png'); }
+[data-sculpt=maul] { --model: url('./models/maul.png'); }
+[data-sculpt=ram] { --model: url('./models/ram.png'); }
+[data-sculpt=sling] { --model: url('./models/sling.png'); }
+[data-sculpt=wall] { --model: url('./models/wall.png'); }
+[data-sculpt=hook] { --model: url('./models/hook.png'); }
+[data-sculpt=crush] { --model: url('./models/crush.png'); }
+[data-sculpt=roar] { --model: url('./models/roar.png'); }
 .immersive .card.versus { width: min(404px, 47vw); border-inline: 1px solid var(--faint); }
 .versus .stat:nth-child(2) { border-color: var(--amber); color: var(--amber); }
 .traits { font-size: .75rem; color: var(--muted); }

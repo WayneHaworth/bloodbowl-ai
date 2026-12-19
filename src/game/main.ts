@@ -30,6 +30,7 @@ import { icon } from './icons.ts';
 import { bannerFor, formatEvent, who } from './log.ts';
 import { ROLL_NAME, SKILL_HELP, blockPreview, handoffChance, movePreview, passChance, routeMap } from './preview.ts';
 import { Session } from './session.ts';
+import { sculptFor } from './tabletop/sculpt.ts';
 import './style.css';
 
 type Mode = 'play' | 'watch' | 'replay';
@@ -615,8 +616,7 @@ function playerCard(s: GameState, p: Player, compare: boolean): string {
   const skills = p.skills.length
     ? `<ul class="skills">${p.skills.map((k) => `<li><b>${SKILL_HELP[k].name}</b> ${SKILL_HELP[k].help}</li>`).join('')}</ul>`
     : '';
-  const sculpt = p.keywords.includes('Orc') ? (p.keywords.includes('Blitzer') ? 'foreman' : 'hook-runner')
-    : (p.keywords.includes('Blitzer') ? 'sergeant' : 'rifleman');
+  const sculpt = sculptFor(p, s.players);
   return `<section class="profile" data-side="${p.side}">
     <div class="card-head"><h3>${shortPosition(p.position)} ${p.id}</h3><span>${p.position}</span></div>
     ${table ? `<div class="portrait" data-sculpt="${sculpt}"><strong>${p.id.slice(1)}</strong></div>` : ''}

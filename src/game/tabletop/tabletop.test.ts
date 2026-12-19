@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BLOCK_FACES, ELEVENS, SEVENS } from '../../engine/index.ts';
+import { BLOCK_FACES, ELEVENS, HUMAN_SEVENS, newGame, ORC_SEVENS, SEVENS } from '../../engine/index.ts';
 import { centre, framing, square, tray } from './coordinates.ts';
 import { dials, parseLook, presets, ranges } from './settings.ts';
 import { frameGate, fpsMeter, gridFade } from './timing.ts';
@@ -7,6 +7,25 @@ import { edge, toss } from './toss.ts';
 import { facesFor } from './dice.ts';
 import { casts } from './rolls.ts';
 import { bindHand } from './hand.ts';
+import { sculptFor } from './sculpt.ts';
+
+describe('miniature and portrait selection', () => {
+  it('assigns each Human a distinct pose independently for each side', () => {
+    const { players } = newGame({ format: SEVENS, home: HUMAN_SEVENS, away: HUMAN_SEVENS, seed: 1 });
+    for (const side of ['home', 'away']) {
+      expect(players.filter(p => p.side === side).map(p => sculptFor(p, players))).toEqual([
+        'blitzer', 'rush', 'catcher', 'thrower', 'guard', 'tackle', 'lineman',
+      ]);
+    }
+  });
+  it('gives each Orc a distinct sculpt, even when the other side shares the position', () => {
+    const { players } = newGame({ format: SEVENS, home: HUMAN_SEVENS, away: ORC_SEVENS, seed: 1 });
+    expect(players.filter(p => p.side === 'away').map(p => sculptFor(p, players))).toEqual([
+      'maul', 'ram', 'sling', 'wall', 'hook', 'crush', 'roar',
+    ]);
+    expect(new Set(players.map(p => sculptFor(p, players))).size).toBe(players.length);
+  });
+});
 
 describe.each([SEVENS, ELEVENS])('$name tabletop', f => {
   it('maps every base back to its own square, with no squares on the frame', () => {

@@ -178,3 +178,21 @@ selected on those games.
   Adjusting the near plane with orbit distance restored the full mat. Also
   moved the FPS counter clear of the card and repeated the flick and choice
   test in portrait. Decision 0018 covers these additions.
+
+### Human and Orc Sevens miniatures (decision 0019)
+
+- Replaced the four stand-ins with fourteen painted figures and portraits.
+  Four Human and three Orc Tripo meshes provide the original geometry.
+  Extra players use local poses, kit accents and different skin tones.
+  Full studio GLBs stay outside the repo. The 3D view loads about 27 MB
+  of compressed models on first use. The 2D view needs none of them.
+- Select by team, role and order in the complete roster. Number the back
+  plates in the viewer. Use connected mesh regions for the joints so a
+  tucked glove does not pull the hip or boot along with it.
+- Checked both trays, numbers, formation, hover portraits and a downed
+  player in Chrome WebGPU. The replay with seed 868200073 at action 486
+  puts the two first Blitzers together for a close inspection.
+- Remaining limits include small paint seams at high magnification and
+  repeated kit colours in mirror matches. Keep the rings for side identity.
+  For further rosters check the silhouette from behind and keep the ball
+  separate. No bot, league or engine changes in this proposal.

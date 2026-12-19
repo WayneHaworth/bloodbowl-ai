@@ -3,17 +3,76 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Player } from '../../engine/index.ts';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import rifleman from './models/rifleman.glb?url';
-import sergeant from './models/sergeant.glb?url';
-import runner from './models/hook-runner.glb?url';
-import foreman from './models/foreman.glb?url';
+import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
+import { sculptFor } from './sculpt.ts';
+import lineman from './models/lineman.glb?url';
+import blitzer from './models/blitzer.glb?url';
+import rush from './models/rush.glb?url';
+import tackle from './models/tackle.glb?url';
+import guard from './models/guard.glb?url';
+import catcher from './models/catcher.glb?url';
+import thrower from './models/thrower.glb?url';
+import maul from './models/maul.glb?url';
+import ram from './models/ram.glb?url';
+import sling from './models/sling.glb?url';
+import wall from './models/wall.glb?url';
+import hook from './models/hook.glb?url';
+import crush from './models/crush.glb?url';
+import roar from './models/roar.glb?url';
 
-// Foundry stand-ins. Both sets have a 32 mm base and face local +Z.
-// Geometry and textures are shared between players and across replays.
+type SculptName = ReturnType<typeof sculptFor>;
+const models: Record<SculptName, string> = {
+  lineman, blitzer, rush, tackle, guard, catcher, thrower,
+  maul, ram, sling, wall, hook, crush, roar,
+};
+
+// Centre of the back plate on each sculpt, in pitch units after scaling.
+const jerseys: Record<SculptName, T.Vector3> = {
+  lineman: new T.Vector3(.014, .71, -.14),
+  blitzer: new T.Vector3(-.032, .686, -.082),
+  guard: new T.Vector3(-.023, .686, -.175),
+  tackle: new T.Vector3(.027, .689, -.079),
+  rush: new T.Vector3(.048, .673, -.034),
+  catcher: new T.Vector3(.039, .795, -.164),
+  thrower: new T.Vector3(-.016, .652, -.163),
+  wall: new T.Vector3(.004, .656, -.181),
+  hook: new T.Vector3(.105, .67, -.161),
+  crush: new T.Vector3(-.024, .646, -.116),
+  roar: new T.Vector3(-.056, .634, -.203),
+  maul: new T.Vector3(.004, .76, -.267),
+  ram: new T.Vector3(.043, .72, -.204),
+  sling: new T.Vector3(-.009, .693, -.185),
+};
+
+function shirtInk(number: string) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d')!;
+  ctx.font = '900 110px Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#b77d2f';
+  ctx.lineWidth = 10;
+  ctx.strokeText(number, 64, 104, 109);
+  ctx.fillStyle = '#fff1ce';
+  ctx.fillText(number, 64, 104, 109);
+  const map = new T.CanvasTexture(c);
+  map.colorSpace = T.SRGBColorSpace;
+  const paint = new T.MeshStandardMaterial({
+    map, alphaTest: .45, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
+  });
+  const used = paint.clone();
+  used.color.multiplyScalar(.38);
+  return { paint, used };
+}
+
+// All models have a 32 mm base and face local +Z. Each sculpt shares a
+// single back patch across players. Only the ink varies with the roster.
 export async function loadPieces() {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const assets = await Promise.all([rifleman, sergeant, runner, foreman].map(async url => {
-    const { scene } = await loader.loadAsync(url);
+  const inks = new Map<string, ReturnType<typeof shirtInk>>();
+  async function load(name: SculptName) {
+    const { scene } = await loader.loadAsync(models[name]);
     scene.updateMatrixWorld();
     const mesh = scene.getObjectByProperty('isMesh', true);
     if (!(mesh instanceof T.Mesh) || !(mesh.material instanceof T.MeshStandardMaterial)) throw Error('Unexpected miniature');
@@ -34,12 +93,19 @@ export async function loadPieces() {
     geo.translate(0, -geo.boundingBox!.min.y, 0);
     const used = mesh.material.clone();
     used.color.multiplyScalar(.38);
-    return { geo, paint: mesh.material, used };
-  }));
-  return (p: Player, spent: boolean) => {
-    const i = (p.keywords.includes('Orc') ? 2 : 0) + (p.keywords.includes('Blitzer') ? 1 : 0);
-    const asset = assets[i]!;
+    const patch = new DecalGeometry(new T.Mesh(geo, mesh.material), jerseys[name],
+      new T.Euler(0, Math.PI, 0), new T.Vector3(.146, .16, .19));
+    return { geo, paint: mesh.material, used, patch };
+  }
+  const names = Object.keys(models) as SculptName[];
+  const assets = new Map(await Promise.all(names.map(async name => [name, await load(name)] as const)));
+  return (p: Player, spent: boolean, roster: readonly Player[]) => {
+    const asset = assets.get(sculptFor(p, roster))!;
     const mini = new T.Mesh(asset.geo, spent ? asset.used : asset.paint);
+    const number = p.id.slice(1);
+    const ink = inks.get(number) ?? shirtInk(number);
+    inks.set(number, ink);
+    mini.add(new T.Mesh(asset.patch, spent ? ink.used : ink.paint));
     mini.castShadow = mini.receiveShadow = true;
     return mini;
   };
