@@ -7,7 +7,7 @@ coach do the same. Keep the 2D view as the default. The 3D table button or
 `?view=3d` loads Three.js, textures and four painted stand-ins on demand.
 Three's WebGPU renderer can fall back to WebGL 2. On initialization failure,
 return to the existing canvas. Run npm ci in the proposal worktree before
-review so the review scratch checkout can resolve three and its types.
+review so the review scratch checkout can resolve three, cannon-es and the associated types.
 
 ## One game, two views
 
@@ -64,7 +64,7 @@ demand. Keep the 2D view available for lower power hardware.
 
 ## Grass, guides and rolls
 
-The field uses a single instanced mesh of four-blade tufts. The instance
+The optional grass field uses a single instanced mesh of four-blade tufts. The instance
 count grows with projected square size. Each blade samples the same wear
 and painted markings as the underlying pitch. A small mask flattens the
 turf below models and loose balls. Set Grass height or Grass density to
@@ -73,10 +73,9 @@ the grid and guides. With Grid opacity at zero, the move wash is continuous
 and routes, risk numbers, hover outlines and permanent markings remain.
 
 Recent events use the existing log formatter. The full log stays in the
-drawer. At a player check or block, six-sided dice tumble above the play
-and stay for a pending choice. These are CSS cubes anchored to projected
-squares. They use recorded events, including in replays. Other die types
-and off-pitch events use the log only. Normal and slow playback allow time
+drawer. At a player check or block, six-sided dice tumble on the pitch
+and stay for a pending choice. The dice use recorded events in live play
+and replays. Other die types and off-pitch events use the log only. Normal and slow playback allow time
 for a roll to land. Fast and instant show a compact result per batch.
 Try stepping through a block and declining a re-roll. The faces should
 stay the same through the choice and when revisiting the same frame.
@@ -98,3 +97,30 @@ The counter measures scene renders. Frame cap defaults to 120 FPS during
 interaction. Wind only defaults to 30 FPS to spare the GPU between moves.
 Match cap lets the breeze run at the active limit. Neither ceiling can
 force a slow device or a slower display to reach the selected rate.
+
+## Printed mat and physical dice
+
+Printed mat is now the default under Lighting > Pitch. The canvas artwork
+is drawn from scratch for each format using Wayne's example for layout.
+It is printed onto a thin, rounded backing. The cross marks, blue and
+orange scoring areas, turn boxes and wooden reserve strips are on the
+print. The direction and passing diagrams use the engine's geometry.
+The tracks are artwork. The scoreboard holds the actual counters.
+Selecting 3D grass restores the previous field and breeze. The printed
+option skips tuft allocation, wind and its idle rendering loop.
+
+Match > Throw my dice is enabled by default in Play. A click, tap or
+flick launches a human action's dice. Watch, replay and bot steps
+launch automatically. Only player d6 and block rolls have physical
+faces. Other events stay in the log. A small cannon-es world models
+the surface, rails, stationary obstacles and tumbling dice. Precompute
+the trajectories before playback. Assign the engine's recorded values
+to the faces that finish up, preserving one orientation throughout the
+flight. Retry wedged trajectories with a softer impulse. The throw
+cannot change the result. Replay records do not store flick direction.
+
+The ivory top, symbol and label identify each result. When prompted to
+choose a die, click the die, its label or the original action button.
+Test a two-die block, a declined re-roll, a flick in Play, replay seeking
+and switching between fields during setup. Run npm ci before review for
+the added cannon-es dependency.

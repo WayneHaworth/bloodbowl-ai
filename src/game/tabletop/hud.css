@@ -97,6 +97,8 @@ body.immersive {
 .presets button { flex: 1; }
 #dials { margin-block: 12px; }
 #dials label { display: grid; align-items: center; grid-template-columns: 110px 1fr 46px; gap: 5px; height: 28px; font-size: .79rem; }
+#dials label[hidden], #menu-light label[hidden] { display: none; }
+.effects-row.surface { padding-top: 0; border: none; }
 #dials output { font-size: .74rem; font-variant-numeric: tabular-nums; color: var(--amber); text-align: right; }
 #dials label:has(:disabled) { opacity: .48; }
 #dials input { width: 100%; margin: 0; }
@@ -241,41 +243,38 @@ body.immersive {
 }
 @media (max-width: 620px) { #recent { display: none; } }
 
-/* Six real faces in screen space. Keep the result sharp beyond the focus plane. */
-#pitch-roll {
-  --resin: #2266d3; position: fixed; pointer-events: none; transform: translate(-50%, -50%);
-  filter: drop-shadow(0 6px 4px #15100b80);
+/* The physical dice are in the scene. These result tags stay legible
+   when the camera is so low that the upper faces disappear. */
+#pitch-roll { pointer-events: none; }
+body:not([data-mode=play]) #menu-match label:has(#manualDice) { display: none; }
+#pitch-roll button:not([hidden]) {
+  opacity: 1; min-height: 0; cursor: default;
+  position: fixed; transform: translate(-50%, -50%); display: flex; align-items: center;
+  gap: 6px; padding: 3px 8px 3px 3px; border-radius: 5px; border: 1px solid #dec28c90;
+  font: 650 12px/1.3 system-ui; color: #fff5e0; background: #161614ec;
+  box-shadow: 0 3px 10px #0006; white-space: nowrap;
 }
-body:not(.clean-table) #pitch-roll:not([hidden]) { display: flex; gap: 15px; }
-#pitch-roll[data-side=away] { --resin: #c93824; }
-#pitch-roll b {
-  position: absolute; left: 50%; top: 46px; transform: translateX(-50%);
-  font: 650 12px/1.4 system-ui; border-radius: 4px; padding: 3px 8px;
-  color: #fff5d6; background: #12151ae6; width: max-content; max-width: 180px;
-  text-align: center; border: 1px solid #f3d69961;
+#pitch-roll button:enabled { pointer-events: auto; border-color: #f6c275; cursor: pointer; }
+#pitch-roll button:enabled:hover { background: #533718; }
+#pitch-roll button:enabled::before {
+  content: ''; position: absolute; width: var(--diameter); height: var(--diameter);
+  top: calc(50% + var(--offset-y)); left: calc(50% + var(--offset-x)); transform: translate(-50%, -50%);
 }
-.tumble {
-  position: relative; width: 36px; height: 36px; transform-style: preserve-3d;
-  transform: perspective(270px) rotateX(-17deg) rotateY(-19deg);
+#pitch-roll canvas { width: 20px; height: 20px; border-radius: 3px; background: #ffe6a7; }
+#pitch-roll.rolling, body:has(#pitch-roll.rolling) :is(#recent, #banner, .turnbox, #log) {
+  visibility: hidden;
 }
-.tumble span {
-  position: absolute; inset: 0; border-radius: 5px; background: linear-gradient(150deg, #ffffff35, #0002), var(--resin);
-  box-shadow: inset 0 0 1px 1px #fff5, inset 0 -2px 4px #0003;
-  display: grid; place-items: center; color: #fff6db; backface-visibility: hidden;
+#throwDice {
+  position: fixed; inset: auto 0 13vh; margin: auto; padding: 0; overflow: visible;
+  background: none; border: none; color: #ffdb94;
 }
-.tumble svg { width: 77%; filter: drop-shadow(0 -1px 1px #0008); }
-.tumble span:nth-child(2) { filter: brightness(1.26); }
-.tumble span:nth-child(3) { filter: brightness(.68); }
-#pitch-roll:not(.quick) .tumble { animation: toss .48s linear both; }
-#pitch-roll:not(.quick) .tumble:nth-child(2) { animation-delay: .06s; }
-#pitch-roll:not(.quick) .tumble:nth-child(3) { animation-delay: .1s; }
-#pitch-roll:not(.quick) b { animation: reveal-roll .12s .43s both; }
-@keyframes reveal-roll { from { opacity: 0; } to { opacity: 1; } }
-@keyframes toss {
-  0% { transform: perspective(270px) translate(-27px,12px) rotateX(613deg) rotateY(341deg) scale(.4); }
-  32% { transform: perspective(270px) translate(-17px,-34px) rotateX(360deg) rotateY(197deg) scale(1.08); }
-  48% { transform: perspective(270px) translate(-10px,-25px) rotateX(247deg) rotateY(130deg); }
-  68% { transform: perspective(270px) translate(-4px,3px) rotateX(64deg) rotateY(25deg); }
-  82% { transform: perspective(270px) translate(0,-8px) rotateX(-32deg) rotateY(-32deg); }
-  100% { transform: perspective(270px) translate(0,0) rotateX(-17deg) rotateY(-19deg); }
+#throwDice::backdrop { background: linear-gradient(transparent 48%, #08070666); }
+#throwDice button {
+  display: flex; gap: 12px; align-items: center; border: 1px solid #efc073;
+  background: linear-gradient(140deg, #382f23, #161719); text-align: left;
+  touch-action: none; user-select: none; cursor: grab; padding: 12px 20px;
+  color: #ffd791; box-shadow: 0 6px 24px #0009;
 }
+#throwDice button:active { cursor: grabbing; }
+#throwDice small { display: block; color: #f3e5cd; font-size: .76rem; }
+#menu-match label:has(#manualDice) { margin: 0 0 12px; font-size: .84rem; }

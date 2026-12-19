@@ -23,11 +23,11 @@ export type Dial = keyof typeof ranges;
 export const caps = [30, 60, 90, 120, 0] as const;
 export const windCaps = [15, 30, 60, 0] as const;
 export type Look = Record<Dial, number> & {
-  effects: boolean; liftGrid: boolean; counter: boolean; cap: typeof caps[number]; windCap: typeof windCaps[number];
+  printed: boolean; effects: boolean; liftGrid: boolean; counter: boolean; cap: typeof caps[number]; windCap: typeof windCaps[number];
 };
 export const dials = Object.keys(ranges) as Dial[];
 const defaults = Object.fromEntries(dials.map(key => [key, ranges[key][3]])) as Record<Dial, number>;
-const display = { counter: true, cap: 120, windCap: 30, liftGrid: true } as const;
+const display = { printed: true, counter: true, cap: 120, windCap: 30, liftGrid: true } as const;
 export const presets: Record<string, Look> = {
   Foundry: { ...defaults, ...display, effects: true },
   Daylight: { ...defaults, ...display, effects: true, exposure: 114, warmth: 32, angle: 46, reflections: 80, saturation: 99, wear: 18, glow: 12, haze: 9, dust: 18, vignette: 19, blur: 0 },
@@ -43,7 +43,7 @@ export function parseLook(data: unknown): Look {
     const [, min, max] = ranges[key];
     if (typeof value === 'number' && Number.isFinite(value)) look[key] = Math.max(min, Math.min(max, value));
   }
-  for (const key of ['effects', 'liftGrid', 'counter'] as const) {
+  for (const key of ['effects', 'liftGrid', 'counter', 'printed'] as const) {
     if (typeof input[key] === 'boolean') look[key] = input[key];
   }
   if (input.cap !== undefined && caps.includes(input.cap)) look.cap = input.cap;

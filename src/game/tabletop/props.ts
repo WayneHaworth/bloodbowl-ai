@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import type { FormatConfig } from '../../engine/index.ts';
 
 // Cast metal bookends with inset orange glass, just beyond the play area.
-export function props(f: FormatConfig) {
+export function props(f: FormatConfig, printed = false) {
   const group = new T.Group();
   const bronze = new T.MeshStandardMaterial({ color: 0xba894d, metalness: .76, roughness: .35 });
   const iron = new T.MeshStandardMaterial({ color: 0x332d2a, metalness: .69, roughness: .44 });
@@ -37,10 +37,12 @@ export function props(f: FormatConfig) {
   for (const x of [-1, 1]) {
     for (const z of [-1, 1]) {
       const copy = lamp.clone();
-      copy.position.set(x * (f.length / 2 + .94), 0, z * (f.width / 2 + .87));
+      copy.position.set(x * (f.length / 2 + (printed ? 1.27 : .94)), 0, z * (f.width / 2 + (printed ? 2.18 : .87)));
       group.add(copy);
     }
   }
+
+  if (printed) return group;
 
   // Spare dice on the wood are decorative. They never represent a game roll.
   const bone = new T.MeshStandardMaterial({ color: 0xfbe0b6, roughness: .39 });

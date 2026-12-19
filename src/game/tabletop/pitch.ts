@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu';
 import { mix, positionWorld, texture, uv, vec2, vec3 } from 'three/tsl';
+import { printedMat } from './mat.ts';
 import { grow } from './grass.ts';
 import { props } from './props.ts';
 import { furniture } from './room.ts';
@@ -121,8 +122,50 @@ function flock(): T.DataTexture {
   return map;
 }
 
-export function buildPitch(f: FormatConfig, guides: T.CanvasTexture, oak: T.Texture, wear: T.UniformNode<'float'>, grid: T.UniformNode<'float'>) {
+export function buildPitch(f: FormatConfig, guides: T.CanvasTexture, oak: T.Texture, wear: T.UniformNode<'float'>, grid: T.UniformNode<'float'>, printed: boolean) {
   const group = new T.Group();
+  const { length: w, width: h } = f;
+  // A separate translucent sheet carries the play guides. Screen-space
+  // derivatives keep lines a consistent fine weight as the camera orbits.
+  const veil = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+  const cell = uv().mul(vec2(w, h));
+  const span = cell.fwidth().max(.0001);
+  const edge = cell.add(.5).fract().sub(.5).abs().div(span);
+  const line = edge.x.min(edge.y).smoothstep(.08, 1.02).oneMinus().mul(grid);
+  const chalk = texture(guides);
+  const alpha = line.mul(chalk.a.oneMinus()).add(chalk.a);
+  veil.colorNode = mix(vec3(1, .92, .70), chalk.rgb, chalk.a.div(alpha.max(.0001)));
+  veil.opacityNode = alpha;
+  const overlay = new T.Mesh(new T.PlaneGeometry(w, h), veil);
+  overlay.rotation.x = -Math.PI / 2;
+
+  const table = furniture(f, oak);
+  const lamps = props(f, printed);
+  let ground: ReturnType<typeof printedMat>['ground'] | undefined;
+  let grassUpdate: ReturnType<typeof grow>['update'] | undefined;
+  if (printed) {
+    const mat = printedMat(f);
+    table.position.y = lamps.position.y = .51;
+    group.add(mat.group);
+    ground = mat.ground;
+    group.addEventListener('removed', () => mat.map.dispose());
+  } else {
+    grassUpdate = turfBoard(f, group, wear);
+  }
+  group.add(table, lamps, overlay);
+  group.addEventListener('removed', () => {
+    group.traverse(obj => {
+      if (obj instanceof T.Mesh) {
+        obj.geometry.dispose();
+        obj.material.dispose();
+        if (obj instanceof T.InstancedMesh) obj.dispose();
+      }
+    });
+  });
+  return { group, overlay, printed, ground, grass: grassUpdate };
+}
+
+function turfBoard(f: FormatConfig, group: T.Group, wear: T.UniformNode<'float'>) {
   const { length: w, width: h } = f;
   const turf = grass(f);
   const grain = flock();
@@ -143,21 +186,7 @@ export function buildPitch(f: FormatConfig, guides: T.CanvasTexture, oak: T.Text
   field.receiveShadow = true;
   surface.colorNode = paint;
   const blades = grow(f, paint, grain, wear);
-  // A separate translucent sheet just inside the grass tips. Screen-space
-  // derivatives keep lines a consistent fine weight as the camera orbits.
-  const veil = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
-  const cell = uv().mul(vec2(w, h));
-  const span = cell.fwidth().max(.0001);
-  const edge = cell.add(.5).fract().sub(.5).abs().div(span);
-  const line = edge.x.min(edge.y).smoothstep(.08, 1.02).oneMinus().mul(grid);
-  const chalk = texture(guides);
-  const alpha = line.mul(chalk.a.oneMinus()).add(chalk.a);
-  veil.colorNode = mix(vec3(1, .92, .70), chalk.rgb, chalk.a.div(alpha.max(.0001)));
-  veil.opacityNode = alpha;
-  const overlay = new T.Mesh(new T.PlaneGeometry(w, h), veil);
-  overlay.rotation.x = -Math.PI / 2;
-  group.add(field, blades.mesh, overlay);
-
+  group.add(field, blades.mesh);
   const brass = new T.MeshStandardMaterial({ color: 0xd8a256, metalness: .52, roughness: .35 });
   const walnut = new T.MeshStandardMaterial({ color: 0x562e21 });
   const leather = new T.MeshStandardMaterial({ color: 0x242429 });
@@ -202,17 +231,10 @@ export function buildPitch(f: FormatConfig, guides: T.CanvasTexture, oak: T.Text
       group.add(slot);
     }
   }
-  group.add(furniture(f, oak), props(f));
   group.addEventListener('removed', () => {
     turf.dispose();
     grain.dispose();
-    group.traverse(obj => {
-      if (obj instanceof T.Mesh) {
-        obj.geometry.dispose();
-        obj.material.dispose();
-      }
-    });
-    blades.mesh.removeFromParent();
+    blades.dispose();
   });
-  return { group, overlay, grass: blades.update };
+  return blades.update;
 }

@@ -156,3 +156,23 @@ selected on those games.
   Show the mode in the counter and give it a separate control. Treat these
   readings as scene renders, not GPU timing or a power measurement.
   Next check sustained performance on lower power hardware and at 4K.
+
+### Printed mat and roll handling
+
+- The default tabletop is a thin printed mat. The placement grid still
+  fades on pickup. Lighting > Pitch can switch between this and 3D grass.
+  The mat skips the grass allocation and sleeps when motion ends.
+- The canvas print is original artwork based on Wayne's example. Reserve
+  placement lines up with the plank drawing. Turn and TD tracks are static.
+  The chart and direction diagram come from public geometry helpers.
+- Added cannon-es for rigid-body dice in the viewer only. Match > Throw my
+  dice gates the reveal for rolls from a human action. Flicking affects
+  presentation. Replay outcomes come from recorded events. A later replay
+  may use a different trajectory. Stationary cylinders stand in for bases.
+- In Chrome WebGPU, checked both surfaces, the same Stumble and Player down
+  pair as Wayne's example, and a real flick in a replay-derived live test
+  position. Clicking the physical POW advanced to choosing a push square.
+  Checked camera changes and replay seeking. The optional viewer bundle
+  is now about 1.13 MB (315 kB gzip). Reinstall dependencies for review.
+- Next check small-screen readability of close dice and the feel of the
+  initial throw prompt with Wayne. Decision 0018 covers these additions.

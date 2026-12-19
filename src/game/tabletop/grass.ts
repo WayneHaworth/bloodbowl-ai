@@ -80,7 +80,6 @@ export function grow(f: FormatConfig, paint: T.Node<'vec3'>, grain: T.Texture, w
   }
   mesh.receiveShadow = true;
   mesh.frustumCulled = false;
-  mesh.addEventListener('removed', () => { pressure.dispose(); mesh.dispose(); });
 
   let last = '';
   function update(figures: T.Group, ball: T.Object3D, look: Look, pixels: number, now: number, windy: boolean) {
@@ -106,5 +105,5 @@ export function grow(f: FormatConfig, paint: T.Node<'vec3'>, grain: T.Texture, w
     }
     pressure.needsUpdate = true;
   }
-  return { mesh, update };
+  return { mesh, update, dispose: () => pressure.dispose() };
 }

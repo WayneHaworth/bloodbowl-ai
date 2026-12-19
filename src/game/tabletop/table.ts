@@ -65,12 +65,7 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
   let wasMoving = false;
   const cam = camera(canvas, refresh);
   const lens = cam.lens;
-  const rolls = rollDisplay(refresh);
-  function projectRoll(at: Square) {
-    const p = centre(format!, at);
-    lens.updateMatrixWorld();
-    return new T.Vector3(p.x, 1, p.z).project(lens);
-  }
+  const rolls = rollDisplay(scene, lens, refresh);
   const sun = new T.DirectionalLight(0xffe3bd, 2.44);
   sun.position.set(-8, 12, 5);
   sun.castShadow = true;
@@ -91,6 +86,7 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
   let report = () => {};
   let film: ReturnType<typeof effects> | undefined;
   function setLook(next: Look) {
+    const swap = next.printed !== look.printed;
     look = next;
     const warmth = look.warmth / 100;
     const angle = T.MathUtils.degToRad(look.angle);
@@ -106,6 +102,7 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
     lens.fov = look.fov;
     lens.updateProjectionMatrix();
     canvas.style.backgroundImage = `radial-gradient(ellipse at 27% 0%, rgba(255,222,170,${.10 + look.haze / 195}), rgba(98,132,171,${look.haze / 500}) 67%, #080b1538), url("${hall}")`;
+    if (swap && previous) draw(previous, width, height);
     refresh();
   }
 
@@ -157,7 +154,7 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
       if (!ready(now, cap)) return requestFrame();
       dirty = false;
       try {
-        const windy = !reduced.matches && !!(look.wind && look.grass && look.density);
+        const windy = !look.printed && !reduced.matches && !!(look.wind && look.grass && look.density);
         const showGrid = !look.liftGrid || motion.holding();
         const opacity = fade(now, showGrid, reduced.matches);
         grid.value = opacity * look.grid / 100;
@@ -166,7 +163,8 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
         const moved = busy || (motion.holding() && !windOnly);
         if (moved || wasMoving) sun.shadow.needsUpdate = true;
         wasMoving = moved;
-        rolls.position(projectRoll, width, height);
+        const roll = rolls.tick(now, width, height);
+        if (roll.updated) sun.shadow.needsUpdate = true;
         if (holder) {
           ball.position.copy(holder.position);
           ball.position.y += 1.43;
@@ -175,8 +173,9 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
         }
         const pixels = height / (2 * cam.distance() * Math.tan(T.MathUtils.degToRad(lens.fov / 2)));
         if (pitch) {
-          pitch.grass(figures, ball, look, pixels, now, windy);
-          pitch.overlay.position.y = .005 + (look.density ? look.grass * .00088 : 0);
+          pitch.ground?.(figures, ball, rolls.group, look.contact);
+          pitch.grass?.(figures, ball, look, pixels, now, windy);
+          pitch.overlay.position.y = .005 + (!look.printed && look.density ? look.grass * .00088 : 0);
         }
         if (look.effects) {
           try {
@@ -190,7 +189,7 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
             renderer.render(scene, lens);
           }
         } else renderer.render(scene, lens);
-        dirty ||= busy || moving || opacity !== +showGrid;
+        dirty ||= busy || moving || roll.moving || opacity !== +showGrid;
         const reading = measure(now);
         if (reading && reading !== counter.textContent) counter.textContent = reading;
         if (counter.hasAttribute('data-wind') !== windOnly) counter.toggleAttribute('data-wind', windOnly);
@@ -224,7 +223,7 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
     const body = miniature(player, used);
     if (player.pos) at(stand, player.pos, 0);
     else {
-      const { x, z } = tray(s.format, player.side === 'home');
+      const { x, z } = tray(s.format, player.side === 'home', look.printed);
       const team = s.players.filter(p => p.side === player.side);
       const slot = team.indexOf(player) % s.format.playersOnPitch;
       stand.position.set(x + slot - (s.format.playersOnPitch - 1) / 2, 0, z);
@@ -269,10 +268,11 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
     const f = s.format;
     const changed = !format || format.id !== f.id || format.length !== f.length || format.width !== f.width ||
       format.endZoneDepth !== f.endZoneDepth || format.setupDepth !== f.setupDepth || format.wideZoneWidth !== f.wideZoneWidth;
-    if (changed) {
+    const rebuild = changed || pitch?.printed !== look.printed;
+    if (rebuild) {
       format = f;
       pitch?.group.removeFromParent();
-      pitch = buildPitch(f, chalk, oak, wear, grid);
+      pitch = buildPitch(f, chalk, oak, wear, grid, look.printed);
       scene.add(pitch.group);
       const span = Math.hypot(f.length, f.width) / 2 + 1;
       Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span });
@@ -286,7 +286,7 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
     }
     guides.drawGuides(view);
     chalk.needsUpdate = true;
-    if (previous?.state !== s || previous.selected !== view.selected) {
+    if (rebuild || previous?.state !== s || previous.selected !== view.selected) {
       if (previous && previous.state !== s) cancel();
       sun.shadow.needsUpdate = true;
       const old = new Map(figures.children.map(obj => [obj.name, obj]));
@@ -294,7 +294,7 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
       holder = undefined;
       figures.clear();
       selected.visible = false;
-      for (const player of s.players) place(player, view, changed ? undefined : old.get(player.id));
+      for (const player of s.players) place(player, view, rebuild ? undefined : old.get(player.id));
       const carrier = s.players.find(p => p.id === s.ball.carrier)?.pos;
       const pos = carrier ?? s.ball.pos;
       ball.visible = possession.visible = !!pos;

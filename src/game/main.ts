@@ -243,9 +243,12 @@ function humanAct(actions: Action[]): void {
   if (session.states.length === before) checkpoints.pop();
   if (!session.live.activation && session.live.phase === 'turn') ui = { ...CLEAR };
   ui = { ...ui, armed: null, confirmEnd: false };
-  announce(before);
-  render(before);
-  schedule();
+  const reveal = () => {
+    announce(before);
+    render(before);
+    schedule();
+  };
+  if (!table?.rolls.ask(session, before, humanSide, reveal)) reveal();
 }
 
 /** Undo is allowed back to a checkpoint only if no dice were rolled since. */
@@ -500,6 +503,7 @@ const r0 = (k: string): string => (k === 'pickup' ? 'the ball bounces away' : 't
 // Rendering
 
 function render(from = session.cursor): void {
+  if (table?.rolls.waiting()) return;
   const s = session.viewed;
   const live = session.atLive && mode !== 'replay';
   const legal = live ? legalActions(s) : [];
@@ -520,7 +524,10 @@ function render(from = session.cursor): void {
   if (table) {
     const speed = $<HTMLSelectElement>('speed').value;
     const fast = mode !== 'replay' && !humanTurn && (speed === 'instant' || speed === 'fast');
-    table.rolls.show(session, from, fast);
+    const choose = humanTurn && s.prompt?.kind === 'blockDie'
+      ? (index: number) => model?.buttons.find(b => b.action?.type === 'blockDie' && b.action.index === index)?.run()
+      : undefined;
+    table.rolls.show(session, from, fast, choose);
   }
 
   const seek = $<HTMLInputElement>('seek');
@@ -833,6 +840,7 @@ board.canvas.addEventListener('pointermove', (e) => {
   point(board.squareAt(e.clientX, e.clientY));
 });
 function point(sq: Square | null) {
+  if (table?.rolls.waiting()) return;
   if (sq?.x === hover?.x && sq?.y === hover?.y) return;
   hover = sq;
   renderBoard();

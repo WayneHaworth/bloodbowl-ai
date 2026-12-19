@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ELEVENS, SEVENS } from '../../engine/index.ts';
+import { BLOCK_FACES, ELEVENS, SEVENS } from '../../engine/index.ts';
 import { centre, framing, square, tray } from './coordinates.ts';
 import { dials, parseLook, presets, ranges } from './settings.ts';
 import { frameGate, fpsMeter, gridFade } from './timing.ts';
+import { edge, toss } from './toss.ts';
+import { facesFor } from './dice.ts';
 import { casts } from './rolls.ts';
 import { bindHand } from './hand.ts';
 
@@ -15,7 +17,12 @@ describe.each([SEVENS, ELEVENS])('$name tabletop', f => {
     }
     expect(square(f, { x: f.length / 2, z: 0 })).toBeNull();
     expect(square(f, { x: -f.length / 2 - .001, z: 0 })).toBeNull();
-    for (const home of [true, false]) expect(square(f, tray(f, home))).toBeNull();
+    for (const home of [true, false]) {
+      expect(square(f, tray(f, home))).toBeNull();
+      const p = tray(f, home, true);
+      expect(square(f, p)).toBeNull();
+      expect(Math.abs(p.x) + f.playersOnPitch / 2).toBeLessThan(f.length / 2);
+    }
   });
 
   it('fits the pitch in portrait, landscape and overhead views', () => {
@@ -95,6 +102,8 @@ describe('tabletop gestures', () => {
 describe('lighting controls', () => {
   it('recovers valid preferences and rejects missing or corrupted controls', () => {
     expect(parseLook(null)).toEqual(presets.Foundry);
+    expect(parseLook({ grass: 140, wind: 90 }).printed).toBe(true);
+    expect(parseLook({ printed: false }).printed).toBe(false);
     expect(parseLook({ blur: null, angle: NaN, effects: 0 })).toEqual(presets.Foundry);
     expect(parseLook({ grid: -2, grass: 200, density: 0, wear: 700, focus: -500, effects: false })).toMatchObject({
       grid: 0, grass: 180, density: 0, wear: 100, focus: -100, effects: false,
@@ -192,5 +201,34 @@ describe('tabletop frame pacing', () => {
     });
     const custom = { cap: 60, windCap: 0, wind: 0, counter: false, liftGrid: false, grid: 0 };
     expect(parseLook(custom)).toMatchObject(custom);
+  });
+});
+
+describe('physical table dice', () => {
+  it('puts each recorded result on top while preserving the other five faces', () => {
+    for (const face of [1, 2, 3, 4, 5, 6, ...BLOCK_FACES]) {
+      const order = facesFor(face);
+      expect(order[2]).toBe(face);
+      if (typeof face === 'number') {
+        expect(order[3]).toBe(7 - face);
+        expect(order.sort()).toEqual([1, 2, 3, 4, 5, 6]);
+      } else expect(order.sort()).toEqual([...BLOCK_FACES].sort());
+    }
+  });
+
+  it('settles level and within the pitch after a flick beside crowded bases', () => {
+    const occupied = [{ x: -8, z: 4 }, { x: -7, z: 3 }, { x: -6, z: 4 }];
+    const paths = toss(SEVENS, occupied[0]!, occupied, 3, .33, { x: -4, z: 2 }, 11);
+    expect(paths).toHaveLength(3);
+    for (const path of paths) {
+      const end = path.at(-1)!;
+      expect(path[0]!.position.y).toBeGreaterThan(1);
+      expect(Math.abs(end.position.x)).toBeLessThan(SEVENS.length / 2 - edge / 2 + .01);
+      expect(Math.abs(end.position.z)).toBeLessThan(SEVENS.width / 2 - edge / 2 + .01);
+      expect(end.position.y).toBeCloseTo(edge / 2);
+      expect(end.rotation.x).toBeCloseTo(0);
+      expect(end.rotation.z).toBeCloseTo(0);
+      for (const p of occupied) expect(Math.hypot(end.position.x - p.x, end.position.z - p.z)).toBeGreaterThan(.75);
+    }
   });
 });

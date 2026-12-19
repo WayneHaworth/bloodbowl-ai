@@ -45,7 +45,9 @@ export function mountHud(table: Table) {
       ${button('bench', 'team', 'Dugouts')}
       ${button('time', 'clock', 'Timeline')}
     </div>
-    <section class="drawer" id="menu-match" hidden><h2>Match settings</h2></section>
+    <section class="drawer" id="menu-match" hidden><h2>Match settings</h2>
+      <label class="play-only check"><input type="checkbox" id="manualDice" checked> Throw my dice</label>
+    </section>
     <section class="drawer" id="menu-view" hidden>
       <h2>Camera</h2>
       <div id="views"></div>
@@ -53,6 +55,9 @@ export function mountHud(table: Table) {
     </section>
     <section class="drawer" id="menu-light" hidden>
       <h2>Lighting &amp; lens</h2>
+      <label class="effects-row surface">Pitch
+        <select id="surface"><option value="mat">Printed mat</option><option value="turf">3D grass</option></select>
+      </label>
       <div class="presets">${Object.keys(presets).map(name => `<button data-look="${name}">${name}</button>`).join('')}</div>
       <div class="effects-row performance">
         <label><input type="checkbox" id="showFps"> FPS counter</label>
@@ -83,6 +88,12 @@ export function mountHud(table: Table) {
   move('.tabs', 'menu-match');
   move('.options', 'menu-match');
   move('footer', 'menu-match');
+  const manual = get('manualDice') as HTMLInputElement;
+  get('menu-match').querySelector('.tabs')!.after(manual.parentElement!);
+  try { manual.checked = localStorage.getItem('tabletop.throw') !== 'auto'; } catch { /* session only */ }
+  manual.onchange = () => {
+    try { localStorage.setItem('tabletop.throw', manual.checked ? 'hand' : 'auto'); } catch { /* session only */ }
+  };
   move('#cameraTools', 'views');
   move('#log', 'menu-log');
   move('#dugouts', 'menu-bench');
@@ -127,6 +138,7 @@ export function mountHud(table: Table) {
   }
   tool('clean').onclick = get('reveal').onclick = clean;
   window.addEventListener('keydown', e => {
+    if (table.rolls.waiting()) return;
     if (e.key === 'Escape' && (document.body.classList.contains('clean-table') || root.querySelector('.drawer:not([hidden])'))) {
       e.stopImmediatePropagation();
       if (document.body.classList.contains('clean-table')) clean();
@@ -143,6 +155,7 @@ export function mountHud(table: Table) {
   };
 
   let look = table.getLook();
+  const surface = get('surface') as HTMLSelectElement;
   const post = get('post') as HTMLInputElement;
   const fps = get('showFps') as HTMLInputElement;
   const cap = get('frameCap') as HTMLSelectElement;
@@ -161,6 +174,8 @@ export function mountHud(table: Table) {
 
   function show(next: Look) {
     look = next;
+    surface.value = look.printed ? 'mat' : 'turf';
+    windCap.parentElement!.hidden = look.printed;
     post.checked = look.effects;
     fps.checked = look.counter;
     cap.value = String(look.cap);
@@ -168,6 +183,7 @@ export function mountHud(table: Table) {
     liftGrid.checked = look.liftGrid;
     for (const key of dials) {
       const control = get('dial-' + key) as HTMLInputElement;
+      control.parentElement!.hidden = look.printed && ['grass', 'density', 'wind', 'wear'].includes(key);
       control.value = String(look[key]);
       control.disabled = !look.effects && ['contact', 'glow', 'blur', 'focus', 'saturation', 'vignette'].includes(key);
       get('out-' + key).textContent = key === 'fov' || key === 'angle' ? look[key] + '°'
@@ -190,8 +206,9 @@ export function mountHud(table: Table) {
     dial.oninput = () => update({ ...look, [key]: dial.valueAsNumber });
   }
   for (const b of root.querySelectorAll<HTMLButtonElement>('[data-look]')) b.onclick = () => update({
-    ...presets[b.dataset['look']!]!, cap: look.cap, windCap: look.windCap, counter: look.counter, liftGrid: look.liftGrid,
+    ...presets[b.dataset['look']!]!, printed: look.printed, cap: look.cap, windCap: look.windCap, counter: look.counter, liftGrid: look.liftGrid,
   });
+  surface.onchange = () => update({ ...look, printed: surface.value === 'mat' });
   fps.onchange = () => update({ ...look, counter: fps.checked });
   cap.onchange = () => update(parseLook({ ...look, cap: Number(cap.value) }));
   windCap.onchange = () => update(parseLook({ ...look, windCap: Number(windCap.value) }));

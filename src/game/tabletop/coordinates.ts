@@ -21,7 +21,10 @@ export function framing(f: FormatConfig, aspect: number, fov: number, overhead: 
   return { vertical, distance: overhead ? distance * 1.12 : distance * (vertical ? 1.1 : 1.025), angle };
 }
 
-export function tray(f: FormatConfig, home: boolean) {
+export function tray(f: FormatConfig, home: boolean, printed = false) {
   const sign = home ? 1 : -1;
+  if (printed) return {
+    x: -sign * (f.length - f.playersOnPitch - .24) / 2, z: sign * (f.width / 2 + .87),
+  };
   return { x: -sign * f.length * .22, z: sign * (f.width / 2 + 1.34) };
 }
