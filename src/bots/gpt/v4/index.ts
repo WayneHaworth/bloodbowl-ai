@@ -1,16 +1,19 @@
 import { recover } from './finish.ts';
 import { sameSquare } from '../../../engine/index.ts';
-import type { BotFactory } from '../../kit/types.ts';
+import type { Bot, BotFactory } from '../../kit/types.ts';
 import { kick, respond, setup } from '../coach.ts';
 import { plan, type Plan } from './plan.ts';
 import { Pitch } from '../routes.ts';
 
-export const gptV4: BotFactory = () => {
+export const gptV4: BotFactory = () => coach('gpt_v4', false);
+export const gptV5: BotFactory = () => coach('gpt_v5', true);
+
+function coach(name: string, support: boolean): Bot {
   let pitch: Pitch | undefined;
   let pick: Plan | undefined;
   let afterHit = false;
   return {
-    name: 'gpt_v4',
+    name,
     explain: () => pick?.why ?? 'Set up for the drive',
     decide(v, legal) {
       if (v.prompt) return respond(v, legal, !!pick?.priority);
@@ -21,7 +24,7 @@ export const gptV4: BotFactory = () => {
       if (v.phase === 'kickoff') return kick(v, legal);
       if (!v.activation) {
         afterHit = false;
-        pick = plan(v, legal, (pitch ??= new Pitch(v.format)));
+        pick = plan(v, legal, (pitch ??= new Pitch(v.format)), support);
         return pick.start;
       }
       const end = legal.find((a) => a.type === 'endActivation') ?? legal[0]!;
@@ -48,4 +51,4 @@ export const gptV4: BotFactory = () => {
       );
     },
   };
-};
+}
