@@ -74,6 +74,7 @@ npm install        # deps + installs .githooks as the hooks path
 npm test           # vitest, run once
 npm run typecheck  # tsc, browser config plus Node config (tsconfig.node.json)
 npm run tournament -- --a planner --b intent --games 100 --jobs 16 --save 5
+npm run tune -- --rounds 30 --games 480 --jobs 28   # self-play weight tuning
                    # bot vs bot results; --save writes replays to replays/
 npm run dev        # viewer dev server
 npm run build      # viewer build to dist/

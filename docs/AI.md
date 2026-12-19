@@ -115,6 +115,38 @@ What came out of it without being written as rules: safe actions before
 risky ones, hand-offs to faster players (more for Humans than Orcs),
 blitzes on cage guards rather than only the carrier.
 
+**Prompts.** Mid-action questions (which block die, where to push, whether
+to follow up) are judged the same way: the planner compares the boards each
+choice leaves. Re-roll prompts still use the shared rules in
+`src/bot/prompts.ts`, which greedy and intent keep using for all prompts.
+
+## Phase 6: self-play tuning
+
+Every number in the planner's judgement lives in `Weights`
+(`src/bot/planner/evaluate.ts`) with bounds in `TUNABLE`. `npm run tune`
+runs a noisy hill climber (`src/harness/tune.ts`): each round nudges two or
+three weights, plays the nudged planner against the current best over
+paired seeds (each seed from both sides) on worker threads
+(`src/harness/pool.ts`), and keeps the nudge only if its average touchdown
+margin is more than two standard errors above zero. Touchdown margin
+rather than wins because planner games are mostly draws. Results go to
+`tuning/best.json` and `tuning/log.jsonl`; adopted weights are copied into
+`DEFAULT_WEIGHTS` by hand, so the code stays the source of truth.
+
+**First run (2026-12-19):** 30 rounds of 480 games, 14,400 planner games in
+28 minutes. No nudge was kept: every round landed within about 0.05
+touchdowns per game of the defaults, inside the noise, including large
+changes (holding the ball worth 1 instead of 3, progress 0.1 instead of
+0.3, danger 50% heavier). The planner is insensitive to its numbers, and
+two games in three are draws: what limits it is behaviour the judgement
+cannot express (players with no job stand still, little passing, a two
+activation search), not the balance of what it can. The log is in
+`tuning/log.jsonl`.
+
+Limits, by design for now: it tunes against itself (with the benchmarks as
+a check afterwards), so it can drift into habits that only beat itself; it
+changes numbers, not behaviours the judgement cannot express.
+
 ## Style layer (Phase 7)
 
 Picks from the core's candidates rather than always taking the top one.

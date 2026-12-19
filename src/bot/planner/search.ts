@@ -31,17 +31,12 @@ import { imagine, type Outcome, type Plan } from './imagine.ts';
 /** How many first moves get a deeper look, and how many follow-ups each. */
 const WIDE = 6;
 const FOLLOW = 24;
-/** Share of the unfinished cage the planner expects to complete this turn. */
-const GAP_SHARE = 0.8;
 /** Routes below this chance are not worth listing (positioning needs better odds). */
 const MIN_ROUTE = 0.5;
-const MIN_POSITION_ROUTE = 0.7;
-/**
- * What each player still to act is worth while the turn goes on: the search
- * only sees two activations ahead, and this stands in for the rest. A failed
- * roll ends the turn and throws it away, so risky actions drift later.
- */
-const PER_PLAYER = 0.25;
+// Each player still to act is worth weights.perPlayer while the turn goes on:
+// the search only sees two activations ahead, and this stands in for the
+// rest. A failed roll ends the turn and throws it away, so risky actions
+// drift later in the turn.
 
 const keyOf = (s: Square): string => `${s.x},${s.y}`;
 
@@ -54,10 +49,10 @@ export interface Scored {
 function leaf(o: Outcome, prep: Prep): number {
   if (o.touchdown) return touchdownValue(prep) + o.bonus + evaluate(o.board, prep) * 0.1;
   const v = evaluate(o.board, prep) + o.bonus;
-  return o.turnover ? v : v + GAP_SHARE * cageGap(o.board, prep) + PER_PLAYER * stillToAct(o.board, prep);
+  return o.turnover ? v : v + prep.weights.gapShare * cageGap(o.board, prep) + prep.weights.perPlayer * stillToAct(o.board, prep);
 }
 
-function stillToAct(board: BotView, prep: Prep): number {
+export function stillToAct(board: BotView, prep: Prep): number {
   let n = 0;
   for (const q of board.players) if (q.side === prep.side && q.location === 'pitch' && !q.activated && q.stance !== 'stunned') n++;
   return n;
@@ -77,7 +72,7 @@ function oneStep(board: BotView, plan: Plan, prep: Prep): { value: number; outco
 export function planTurn(ctx: Ctx, prep: Prep, trace?: (rows: { why: string; player: string; quick: number; value: number }[], stop: number) => void): Scored | null {
   const view = ctx.view;
   const stop = evaluate(view, prep);
-  const plans = generate(ctx, view).filter((p) => ctx.activation(p));
+  const plans = generate(ctx, view, prep.weights.minPositionRoute).filter((p) => ctx.activation(p));
   if (!plans.length) return null;
   const first = plans.map((plan) => ({ plan, ...oneStep(view, plan, prep) })).sort((a, b) => b.value - a.value);
 
@@ -106,7 +101,7 @@ export function planTurn(ctx: Ctx, prep: Prep, trace?: (rows: { why: string; pla
   trace?.(rows.sort((a, b) => b.value - a.value), stop);
   // End the turn unless the best plan beats stopping once its share of the
   // players still to act is set aside (those are only worth something if we go on).
-  const rest = PER_PLAYER * Math.max(0, stillToAct(view, prep) - 1);
+  const rest = prep.weights.perPlayer * Math.max(0, stillToAct(view, prep) - 1);
   return best && best.value - rest > stop + 0.02 ? best : null;
 }
 
@@ -144,7 +139,7 @@ function walkTo(p: Player, r: Route, why: string, extra: Partial<Plan> = {}): Pl
 }
 
 /** Every plausible activation for our side on the real board. */
-export function generate(ctx: Ctx, view: BotView): Plan[] {
+export function generate(ctx: Ctx, view: BotView, minPositionRoute = 0.7): Plan[] {
   const sit = ctx.sit;
   const out: Plan[] = [];
   const c = sit.carrier;
@@ -193,7 +188,7 @@ export function generate(ctx: Ctx, view: BotView): Plan[] {
       const ranked: { r: Route; why: string }[] = [];
       for (const { s, why } of spots) {
         const r = bare.get(keyOf(s));
-        if (r && r.chance >= MIN_POSITION_ROUTE && !(sit.possession === 'loose' && r.path.some((q) => sit.ball && sameSquare(q, sit.ball)))) ranked.push({ r, why });
+        if (r && r.chance >= minPositionRoute && !(sit.possession === 'loose' && r.path.some((q) => sit.ball && sameSquare(q, sit.ball)))) ranked.push({ r, why });
       }
       ranked.sort((a, b) => a.r.path.length - b.r.path.length);
       for (const { r, why } of ranked.slice(0, 6)) out.push(walkTo(p, r, why));

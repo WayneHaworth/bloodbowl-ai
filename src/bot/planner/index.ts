@@ -5,7 +5,8 @@
 
 import { player, sameSquare, type Action, type BotView } from '../../engine/index.ts';
 import { routes } from '../pathfind.ts';
-import { answerPrompt, chooseKick } from '../prompts.ts';
+import { chooseKick } from '../prompts.ts';
+import { answer } from './prompts.ts';
 import type { Bot, BotFactory } from '../types.ts';
 import { Reading } from '../intent/intentions.ts';
 import { Orchestrator } from '../intent/orchestrator.ts';
@@ -15,17 +16,20 @@ import { DEFAULT_WEIGHTS, prepare, type Weights } from './evaluate.ts';
 import type { Plan } from './imagine.ts';
 import { planTurn } from './search.ts';
 
-export const plannerBot: BotFactory = (): Bot => {
+/** A planner with some weights changed (the tuner uses this). */
+export const makePlanner = (overrides: Partial<Weights> = {}): BotFactory => (): Bot => {
+  const base: Weights = { ...DEFAULT_WEIGHTS, ...overrides };
   const orchestrator = new Orchestrator();
   const cageMemo = new Map<string, CagePlan>();
   let plan: (Plan & { left: Plan['path']; finished: boolean }) | null = null;
   let lastWhy = '';
+  let weightsNow: Weights = base;
 
   return {
     name: 'planner',
     explain: () => (orchestrator.label ? `${orchestrator.label}${lastWhy ? `: ${lastWhy}` : ''}` : ''),
     decide(view, legal): Action {
-      if (view.prompt) return answerPrompt(view, legal);
+      if (view.prompt) return answer(view, legal, weightsNow);
       const auto = legal.find((a) => a.type === 'setupAuto');
       if (auto) return auto;
       if (view.phase === 'kickoff') return chooseKick(view, legal);
@@ -34,7 +38,8 @@ export const plannerBot: BotFactory = (): Bot => {
 
       const ctx = new Ctx(view, measure(view), legal);
       const { intention } = orchestrator.choose(new Reading(ctx, cageMemo));
-      const weights: Weights = { ...DEFAULT_WEIGHTS, stall: intention.name === 'stall', danger: intention.name === 'stall' ? 1.5 : 1 };
+      const weights: Weights = { ...base, stall: intention.name === 'stall' };
+      weightsNow = weights;
       const ours = new Map(ctx.free().map((p) => [p.id, ctx.bareRoutesOf(p)]));
       const pick = planTurn(ctx, prepare(view, weights, ours));
       if (pick) {
@@ -82,3 +87,5 @@ export const plannerBot: BotFactory = (): Bot => {
     return end;
   }
 };
+
+export const plannerBot: BotFactory = makePlanner();

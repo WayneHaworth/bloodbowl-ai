@@ -8,6 +8,8 @@ import { measure } from '../intent/situation.ts';
 import { blitzDanger, DEFAULT_WEIGHTS, prepare } from './evaluate.ts';
 import { imagine, type Plan } from './imagine.ts';
 import { plannerBot } from './index.ts';
+import { answer } from './prompts.ts';
+import type { Action, BotView } from '../../engine/index.ts';
 
 const setup = (seed: number) => ({ format: 'sevens', home: 'human', away: 'orc', seed });
 const prepFor = (s: ReturnType<typeof scenario>) => {
@@ -55,6 +57,25 @@ describe('position judgement', () => {
     const a = prepFor(open);
     const b = prepFor(caged);
     expect(blitzDanger(b.v, b.prep, player(b.v, 'h1'), { x: 8, y: 5 })).toBeLessThan(blitzDanger(a.v, a.prep, player(a.v, 'h1'), { x: 8, y: 5 }));
+  });
+});
+
+describe('planner prompt answers', () => {
+  const base = scenario({ home: [{ id: 'h1', x: 5, y: 5 }, { id: 'h5', x: 8, y: 5 }], away: [{ id: 'a4', x: 9, y: 5 }], ball: { carrier: 'h1' } });
+  const dieLegal: Action[] = [
+    { type: 'blockDie', index: 0 },
+    { type: 'blockDie', index: 1 },
+  ];
+  const ask = (prompt: BotView['prompt']): Action => answer({ ...botView(base), prompt } as BotView, dieLegal, DEFAULT_WEIGHTS);
+
+  it('takes the knock-down over a push when attacking', () => {
+    expect(ask({ kind: 'blockDie', side: 'home', attackerId: 'h5', targetId: 'a4', dice: ['push', 'defenderDown'] })).toEqual({ type: 'blockDie', index: 1 });
+  });
+
+  it('as the defender choosing, picks the face that floors the attacker', () => {
+    const s = { ...botView(base), active: 'away' as const };
+    const prompt = { kind: 'blockDie' as const, side: 'home' as const, attackerId: 'a4', targetId: 'h5', dice: ['push' as const, 'attackerDown' as const] };
+    expect(answer({ ...s, prompt } as BotView, dieLegal, DEFAULT_WEIGHTS)).toEqual({ type: 'blockDie', index: 1 });
   });
 });
 

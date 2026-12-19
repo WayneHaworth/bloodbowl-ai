@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "guard": "node scripts/guard-rulebook.mjs",
     "guard:all": "node scripts/guard-rulebook.mjs --all",
-    "tournament": "node --disable-warning=ExperimentalWarning src/harness/tournament.ts"
+    "tournament": "node --disable-warning=ExperimentalWarning src/harness/tournament.ts",
+    "tune": "node --disable-warning=ExperimentalWarning src/harness/tune.ts"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",

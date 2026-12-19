@@ -4,7 +4,8 @@
 // become consequences: a corner is worth whatever it does to the carrier's
 // blitz danger.
 //
-// Units: a touchdown is 10. Weights are hand-set until Phase 6 tunes them.
+// Units: a touchdown is 10. Every other number is in `Weights`, so the
+// Phase 6 tuner can change them without touching the code.
 //
 // The parts:
 // - Material: players on their feet, ours minus theirs.
@@ -34,21 +35,90 @@ import type { Route } from '../pathfind.ts';
 export const TD = 10;
 /** Value of a loose ball swinging one way or the other. */
 export const BALL = 6;
-/** Holding the ball at our own end: worth well under a touchdown, which it may become. */
-const POSSESS = 3;
-const MAT = 0.8;
 const RUSH = 5 / 6;
 
+/** Every tunable number in the planner. `stall` is a mode set by the orchestrator, not tuned. */
 export interface Weights {
+  /** Value of a player on their feet. */
+  material: number;
+  /** A Prone player keeps this share of that value (Stunned keeps 0.35). */
+  proneShare: number;
+  /** Holding the ball at our own end: well under a touchdown, which it may become. */
+  possess: number;
   /** Value per square of progress for our carrier. */
   progress: number;
-  /** How much a knocked-down carrier costs, as a multiple of (BALL + 2). */
+  /** Cost per square still to go beyond what the turns left can cover. */
+  behind: number;
+  /** How much a knocked-down carrier costs, as a multiple of what the ball was worth. */
   danger: number;
-  /** Stalling: progress counts only up to scoring reach, and scoring early is worth less. */
+  /** The same while stalling. */
+  stallDanger: number;
+  /** Danger counts this share with one turn left, rising by `dangerRamp` per extra turn. */
+  dangerFloor: number;
+  dangerRamp: number;
+  /** Stalling within reach of the end zone is worth this... */
+  stallHold: number;
+  /** ...and a touchdown with turns to spare this much less. */
+  stallTdDiscount: number;
+  /** Their carrier: share of a touchdown if they can reach our end zone next turn. */
+  theirScore: number;
+  /** Their carrier: value per square they can gain next turn, and per square already gained. */
+  theirProgress: number;
+  theirDepth: number;
+  /** A loose ball is worth this share of BALL to us before counting their chance at it. */
+  loose: number;
+  /** Share of the unfinished cage the planner expects to complete this turn. */
+  gapShare: number;
+  /** Value of each player still to act while the turn goes on. */
+  perPlayer: number;
+  /** Positioning routes below this chance are not considered. */
+  minPositionRoute: number;
   stall: boolean;
 }
 
-export const DEFAULT_WEIGHTS: Weights = { progress: 0.3, danger: 1, stall: false };
+export const DEFAULT_WEIGHTS: Weights = {
+  material: 0.8,
+  proneShare: 0.55,
+  possess: 3,
+  progress: 0.3,
+  behind: 2,
+  danger: 1,
+  stallDanger: 1.5,
+  dangerFloor: 0.35,
+  dangerRamp: 0.25,
+  stallHold: 4,
+  stallTdDiscount: 4,
+  theirScore: 0.7,
+  theirProgress: 0.4,
+  theirDepth: 0.15,
+  loose: 0.3,
+  gapShare: 0.8,
+  perPlayer: 0.25,
+  minPositionRoute: 0.7,
+  stall: false,
+};
+
+/** The weights the tuner may change, with sensible bounds. */
+export const TUNABLE: { [K in Exclude<keyof Weights, 'stall'>]: [number, number] } = {
+  material: [0.2, 2],
+  proneShare: [0.2, 0.9],
+  possess: [1, 6],
+  progress: [0.1, 0.8],
+  behind: [0.5, 4],
+  danger: [0.3, 2.5],
+  stallDanger: [0.5, 3],
+  dangerFloor: [0.1, 0.8],
+  dangerRamp: [0.05, 0.5],
+  stallHold: [1, 7],
+  stallTdDiscount: [0, 7],
+  theirScore: [0.2, 1],
+  theirProgress: [0.1, 1],
+  theirDepth: [0, 0.5],
+  loose: [0, 0.8],
+  gapShare: [0, 1],
+  perPlayer: [0, 0.8],
+  minPositionRoute: [0.4, 0.95],
+};
 
 const keyOf = (s: Square): string => `${s.x},${s.y}`;
 
@@ -59,27 +129,29 @@ export interface Prep {
   turnsLeft: number;
   rr: boolean;
   weights: Weights;
-  /** Chance each opponent can arrive next to a square with movement left to block. */
-  arrive: Map<string, Map<string, number>>;
+  /**
+   * Each opponent's routes for their next turn: steps and chance to each
+   * square, searched with their movement as it stands now. Whether they can
+   * still block from there is worked out on the imagined board, where they
+   * may have been knocked down (standing up costs 3).
+   */
+  arrive: Map<string, { ma: number; squares: Map<string, { steps: number; chance: number }> }>;
   /** Our players' safe routes (for imagining the cage completed). */
   safe: Map<string, Map<string, Route>>;
 }
 
-export function prepare(view: BotView, weights: Weights, ourRoutes: Map<string, Map<string, Route>>): Prep {
-  const side = view.active;
+export function prepare(view: BotView, weights: Weights, ourRoutes: Map<string, Map<string, Route>>, forSide?: Side): Prep {
+  const side = forSide ?? view.active;
   const them = other(side);
   const team = view.teams[side];
   const anyOurs = onPitchPlayers(view, side)[0];
-  const arrive = new Map<string, Map<string, number>>();
+  const arrive: Prep['arrive'] = new Map();
   if (anyOurs) {
     for (const [id, t] of enemyRoutes(view, anyOurs)) {
-      const m = new Map<string, number>();
-      for (const [k, r] of t.routes) {
-        const steps = r.path.length;
-        const a = steps < t.ma ? r.chance : steps < t.ma + 2 ? r.chance * RUSH : 0;
-        if (a > 0) m.set(k, a);
-      }
-      arrive.set(id, m);
+      const squares = new Map<string, { steps: number; chance: number }>();
+      for (const [k, r] of t.routes) squares.set(k, { steps: r.path.length, chance: r.chance });
+      const e = view.players.find((q) => q.id === id)!;
+      arrive.set(id, { ma: effMa(e) - (e.stance === 'prone' ? 3 : 0), squares });
     }
   }
   const safe = new Map<string, Map<string, Route>>();
@@ -106,21 +178,21 @@ export function evaluate(board: BotView, prep: Prep): number {
   let v = 0;
   for (const p of board.players) {
     if (p.location !== 'pitch' || !p.pos) continue;
-    const w = p.stance === 'standing' ? 1 : p.stance === 'prone' ? 0.55 : 0.35;
-    v += (p.side === prep.side ? MAT : -MAT) * w;
+    const w = p.stance === 'standing' ? 1 : p.stance === 'prone' ? prep.weights.proneShare : 0.35;
+    v += (p.side === prep.side ? 1 : -1) * prep.weights.material * w;
   }
   const c = board.ball.carrier ? board.players.find((q) => q.id === board.ball.carrier) : undefined;
   if (c?.pos && c.side === prep.side) {
-    const held = POSSESS + carrierValue(board, prep, c, c.pos);
+    const held = prep.weights.possess + carrierValue(board, prep, c, c.pos);
     v += held - dangerCost(prep, held) * blitzDanger(board, prep, c, c.pos);
-  } else if (c?.pos) v -= POSSESS + theirThreat(board, prep, c);
+  } else if (c?.pos) v -= prep.weights.possess + theirThreat(board, prep, c);
   else if (board.ball.pos && onPitch(board.format, board.ball.pos)) v += looseValue(board, prep, board.ball.pos);
   return v;
 }
 
 /** Value of a touchdown now: less while stalling with turns to spare. */
 export function touchdownValue(prep: Prep): number {
-  return prep.weights.stall && prep.turnsLeft > 1 ? TD - 4 : TD;
+  return prep.weights.stall && prep.turnsLeft > 1 ? TD - prep.weights.stallTdDiscount : TD;
 }
 
 /**
@@ -130,7 +202,8 @@ export function touchdownValue(prep: Prep): number {
  */
 function dangerCost(prep: Prep, held: number): number {
   const later = prep.turnsLeft - 1;
-  return prep.weights.danger * (held + 2) * Math.min(1, 0.35 + 0.25 * later);
+  const w = prep.weights;
+  return (w.stall ? w.stallDanger : w.danger) * (held + 2) * Math.min(1, w.dangerFloor + w.dangerRamp * later);
 }
 
 function carrierValue(board: BotView, prep: Prep, c: Player, s: Square): number {
@@ -141,9 +214,10 @@ function carrierValue(board: BotView, prep: Prep, c: Player, s: Square): number 
   const later = prep.turnsLeft - 1;
   const behind = Math.max(0, go - later * reach);
   // Stalling within reach of the end zone: nearly a touchdown later, kept safe now.
-  if (prep.weights.stall) return (go <= reach ? 4 : 0.3 * Math.min(p, len - reach)) - 2 * behind;
+  const w = prep.weights;
+  if (w.stall) return (go <= reach ? w.stallHold : w.progress * Math.min(p, len - reach)) - w.behind * behind;
   const line = len - reach;
-  return prep.weights.progress * Math.min(p, line) + 0.1 * Math.max(0, p - line) - 2 * behind;
+  return w.progress * Math.min(p, line) + 0.1 * Math.max(0, p - line) - w.behind * behind;
 }
 
 /**
@@ -163,10 +237,13 @@ export function blitzDanger(board: BotView, prep: Prep, c: Player, s: Square): n
     }
     const arr = prep.arrive.get(e.id);
     if (!arr) continue;
+    // Knocked down since the routes were searched: 3 less to move.
+    const ma = Math.min(arr.ma, effMa(e) - (e.stance === 'prone' ? 3 : 0));
     let a = 0;
     let from: Square | null = null;
     for (const n of free) {
-      const x = arr.get(keyOf(n)) ?? 0;
+      const r = arr.squares.get(keyOf(n));
+      const x = !r ? 0 : r.steps < ma ? r.chance : r.steps < ma + 2 ? r.chance * RUSH : 0;
       if (x > a) {
         a = x;
         from = n;
@@ -226,7 +303,8 @@ function theirThreat(board: BotView, prep: Prep, c: Player): number {
     }
     frontier = next;
   }
-  return start * ((scores ? 0.7 * TD : 0) + 0.4 * (bestProgress - startProgress)) + 0.15 * startProgress;
+  const w = prep.weights;
+  return start * ((scores ? w.theirScore * TD : 0) + w.theirProgress * (bestProgress - startProgress)) + w.theirDepth * startProgress;
 }
 
 /** A loose ball when our turn ends: they get the first try. */
@@ -240,7 +318,7 @@ function looseValue(board: BotView, prep: Prep, ball: Square): number {
   }
   const pick = Math.max(1, Math.min(5, 3 + ourMarkers)); // needs this or more on a d6
   const them = reach * ((7 - pick) / 6);
-  return BALL * (0.3 - them);
+  return BALL * (prep.weights.loose - them);
 }
 
 /**
@@ -280,5 +358,5 @@ export function cageGap(board: BotView, prep: Prep): number {
   }
   const after = moved.length ? blitzDanger(board, prep, c, c.pos) : before;
   for (const m of moved) m.p.pos = m.pos;
-  return dangerCost(prep, POSSESS + carrierValue(board, prep, c, c.pos)) * (before - after);
+  return dangerCost(prep, prep.weights.possess + carrierValue(board, prep, c, c.pos)) * (before - after);
 }

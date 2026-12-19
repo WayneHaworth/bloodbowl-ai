@@ -2,7 +2,7 @@
 
 Update this file at the end of every session.
 
-**Phase:** 5 done (planner bot); Phase 6 next
+**Phase:** 6 started (tuner built, first run found nothing to change)
 **Edition:** Third Season (decision 0011)
 **Last updated:** 2026-12-19
 
@@ -71,15 +71,22 @@ Update this file at the end of every session.
   draws, 14 losses against intent; 66, 27, 7 against greedy. About 1.2 s per
   game. The harness gained `--jobs` for parallel games. The viewer now
   defaults to the planner (intent as the Watch mode opponent).
+- Phase 6 groundwork: the planner judges block dice, pushes and follow-ups
+  by the boards they leave (no more "always follow up"). All planner numbers
+  in one `Weights` set with bounds. `npm run tune`: a self-play hill
+  climber on a reusable worker pool, judged by touchdown margin. First run,
+  30 rounds and 14,400 games: no change beat the defaults, so the weights
+  are not the bottleneck. Fixed: blitz danger ignored that a knocked-down
+  opponent must spend 3 movement standing up.
 
 ## Next
 
-1. Phase 6: tune the evaluation weights by self-play (planner against
-   itself and the fixed benchmarks). Known weak spots: many draws (it is
-   cautious), long passes almost never thrown, blitzes still the biggest
-   source of turnovers, the planner moves far fewer players than intent
-   (players with no job stand still), injuries and the ball bounce are
-   simplified in the imagined outcomes.
+1. Richer behaviour before more tuning: give every player a job each turn
+   (screen, mark, support, get open for next turn), value open receivers
+   for next turn so passing can pay, and search deeper than two
+   activations. Then tune again. Known weak spots: two games in three are
+   draws, blitzes are the biggest source of turnovers, injuries and the
+   ball bounce are simplified in the imagined outcomes.
 2. Check the `VERIFY` approximations listed in docs/RULES.md.
 3. Deferred rules: fouls, jumping over prone players, stalling, weather,
    remaining kick-off events, Distracted.
