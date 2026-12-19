@@ -73,6 +73,10 @@ export interface Weights {
   perPlayer: number;
   /** Positioning routes below this chance are not considered. */
   minPositionRoute: number;
+  /** Go for a touchdown this turn when the best chain is at least this likely (score.ts). */
+  scoreNow: number;
+  /** Hold off a sure-enough touchdown to stall only with this many turns left or fewer (0: never hold off). */
+  stallTurns: number;
   stall: boolean;
 }
 
@@ -93,6 +97,8 @@ export const DEFAULT_WEIGHTS: Weights = {
   theirDepth: 0.15,
   loose: 0.3,
   gapShare: 0.8,
+  scoreNow: 0.2,
+  stallTurns: 0,
   perPlayer: 0.25,
   minPositionRoute: 0.7,
   stall: false,
@@ -101,6 +107,8 @@ export const DEFAULT_WEIGHTS: Weights = {
 /** The weights the tuner may change, with sensible bounds. */
 export const TUNABLE: { [K in Exclude<keyof Weights, 'stall'>]: [number, number] } = {
   material: [0.2, 2],
+  scoreNow: [0.15, 0.9],
+  stallTurns: [0, 6],
   proneShare: [0.2, 0.9],
   possess: [1, 6],
   progress: [0.1, 0.8],
