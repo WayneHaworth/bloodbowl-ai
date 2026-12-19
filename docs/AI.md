@@ -23,6 +23,9 @@ The core produces a **ranked list of candidate plans** for the whole turn.
 
 One planner owns the whole turn. No per-player AIs.
 
+**Fair play:** the bot only ever sees `botView(state)`, which hides the dice
+(decision 0012). Lookahead uses odds or the bot's own dice, never the game's.
+
 ## Style layer (Phase 7)
 
 Picks from the core's candidates rather than always taking the top one.

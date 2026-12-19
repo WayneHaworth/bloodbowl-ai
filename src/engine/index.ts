@@ -8,3 +8,4 @@ export * from './rosters';
 export * from './state';
 export { newGame, apply, setupValid, autoSetup, type NewGameOptions, type ApplyResult } from './game';
 export { legalActions, actingSide } from './legal';
+export { botView, type BotView } from './view';

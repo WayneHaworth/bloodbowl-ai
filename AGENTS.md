@@ -39,6 +39,9 @@ a 3D client and two-player online play can sit on top without engine changes.
   through the injectable dice source so games replay exactly.
 - **The bot never reads the rulebook.** It only uses the engine's public API
   (state, legal actions, apply). No rules knowledge duplicated in `src/bot/`.
+- **The bot never sees the dice.** Bots get `botView(state)`, which hides
+  the seeded dice state; lookahead uses odds or the bot's own dice. Never pass
+  a bot the real `GameState` (decision 0012).
 - **Nothing format-specific is hardcoded.** Pitch size, zones, player counts,
   turns and setup limits come from `FormatConfig` (`src/engine/format.ts`).
 - **One planner owns the whole turn.** No independent per-player AIs.

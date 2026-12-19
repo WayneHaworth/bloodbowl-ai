@@ -155,7 +155,12 @@ export type Proc = { t: string; stage: string; [k: string]: any };
 
 export interface GameState {
   format: FormatConfig;
-  rng: RngState;
+  /**
+   * The game's dice state. Null in a bot's view (see botView in view.ts): the
+   * future rolls are the only hidden information in the game, and a bot that
+   * could read them would know the future. apply() then needs its own dice.
+   */
+  rng: RngState | null;
   half: number;
   phase: Phase;
   /** Side that received at the start of the first half. */

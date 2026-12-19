@@ -36,6 +36,8 @@ Update this file at the end of every session.
 - Tests: 18 scripted-dice rule scenarios (`rules.test.ts`, built with the
   `scenario.ts` helper) and property tests that play 220 complete random
   games checking invariants after every action, plus a determinism check.
+- Bots cannot see the dice: `botView(state)` hides the seeded dice state and
+  `apply()` refuses to roll hidden dice (decision 0012, `view.test.ts`).
 
 ## Next
 

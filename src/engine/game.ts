@@ -94,7 +94,7 @@ export function newGame(opts: NewGameOptions): GameState {
     pendingTouchdown: null,
   };
   // Roll off; the winner receives (the usual choice).
-  const dice = new SeededDice(state.rng);
+  const dice = new SeededDice(state.rng!);
   let h = 0;
   let a = 0;
   while (h === a) {
@@ -114,9 +114,14 @@ export interface ApplyResult {
   events: GameEvent[];
 }
 
+/**
+ * Play one action. Without `dice`, rolls come from the game's own seeded dice.
+ * A bot's view has those hidden, so a bot simulating ahead must pass its own.
+ */
 export function apply(prev: GameState, action: Action, dice?: Dice): ApplyResult {
+  if (!dice && !prev.rng) throw new Error('Dice are hidden in this view: pass your own Dice to apply()');
   const state = structuredClone(prev);
-  const ctx: Ctx = { state, dice: dice ?? new SeededDice(state.rng), events: [] };
+  const ctx: Ctx = { state, dice: dice ?? new SeededDice(state.rng!), events: [] };
   handleAction(ctx, action);
   run(ctx);
   return { state, events: ctx.events };
