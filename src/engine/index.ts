@@ -10,3 +10,5 @@ export { newGame, apply, setupValid, autoSetup, type NewGameOptions, type ApplyR
 export { legalActions, actingSide } from './legal.ts';
 export { botView, type BotView } from './view.ts';
 export { replayStart, replayStates, type Replay } from './replay.ts';
+export * from './checks.ts';
+export * from './odds.ts';

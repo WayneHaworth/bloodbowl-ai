@@ -20,10 +20,20 @@ export interface Highlight {
   kind: HighlightKind;
 }
 
+/**
+ * A debug layer: one number per square ([x][y]), NaN for blank. 'chance'
+ * values are 0..1 and drawn as percentages; 'count' values as small numbers.
+ */
+export interface Overlay {
+  values: number[][];
+  kind: 'chance' | 'count';
+}
+
 export interface BoardView {
   state: GameState;
   highlights: Highlight[];
   selected: string | null;
+  overlay?: Overlay | null;
 }
 
 /** Position without the team prefix: 'Human Blitzer' becomes 'Blitzer'. */
@@ -107,6 +117,8 @@ export class Board {
     ctx.strokeStyle = 'rgba(255,255,255,0.25)';
     ctx.lineWidth = 1;
     for (const b of [f.wideZoneWidth, f.width - f.wideZoneWidth]) this.widthLine(b);
+
+    if (view.overlay) this.drawOverlay(view.overlay);
 
     for (const h of view.highlights) {
       const p = this.px(h.square);
@@ -204,6 +216,37 @@ export class Board {
       ctx.strokeStyle = '#f5c846';
       ctx.stroke();
     }
+  }
+
+  private drawOverlay(o: Overlay): void {
+    const { ctx, cell } = this;
+    const f = this.format!;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `600 ${Math.max(9, Math.round(cell * 0.28))}px system-ui, sans-serif`;
+    for (let x = 0; x < f.length; x++)
+      for (let y = 0; y < f.width; y++) {
+        const v = o.values[x]?.[y];
+        if (v === undefined || Number.isNaN(v) || (o.kind === 'count' && v === 0)) continue;
+        const p = this.px(sq(x, y));
+        if (o.kind === 'chance') {
+          // Red (risky) through amber to clear (safe).
+          const hue = Math.round(v * 120);
+          ctx.fillStyle = `hsla(${hue}, 70%, 45%, ${v >= 0.999 ? 0.18 : 0.5})`;
+          ctx.fillRect(p.x + 1, p.y + 1, cell - 2, cell - 2);
+          if (v < 0.999) {
+            ctx.fillStyle = '#fff';
+            ctx.fillText(`${Math.round(v * 100)}`, p.x + cell / 2, p.y + cell * 0.78);
+          }
+        } else {
+          ctx.fillStyle = `rgba(230, 80, 60, ${Math.min(0.65, 0.18 + v * 0.14)})`;
+          ctx.fillRect(p.x + 1, p.y + 1, cell - 2, cell - 2);
+          ctx.fillStyle = '#fff';
+          ctx.fillText(String(v), p.x + cell / 2, p.y + cell * 0.78);
+        }
+      }
+    ctx.restore();
   }
 
   private drawBall(x: number, y: number, r: number): void {

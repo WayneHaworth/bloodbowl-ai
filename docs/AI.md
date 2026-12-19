@@ -23,6 +23,20 @@ The core produces a **ranked list of candidate plans** for the whole turn.
 
 One planner owns the whole turn. No per-player AIs.
 
+**Built so far (Phase 3):**
+
+- Odds (`src/engine/odds.ts`, decision 0013): single rolls, whole sequences
+  with re-rolls spent sensibly (skills, Veteran, then team), block outcome
+  chances with the chooser picking well, armour and injury chances, pass
+  accuracy, interception risk and catch chances. Checked against the engine
+  by simulation.
+- Routes (`src/bot/pathfind.ts`): safest route to every reachable square,
+  with its chance, dodges and rushes. About 1 ms per player.
+- Heat maps (`src/bot/heat.ts`): tackle zones, threat next turn (who could
+  get next to a square), safe squares, pass lanes.
+- The viewer's "AI view" draws any of these over the pitch, for the selected
+  player or the side to act.
+
 **Fair play:** the bot only ever sees `botView(state)`, which hides the dice
 (decision 0012). Lookahead uses odds or the bot's own dice, never the game's.
 

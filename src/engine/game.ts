@@ -11,9 +11,7 @@ import { SeededDice, type BlockFace, type Dice } from './dice.ts';
 import type { FormatConfig } from './format.ts';
 import {
   D8_DIRECTIONS,
-  PASS_MODIFIER,
   d8Step,
-  passRange,
   pushSquares,
   stepsFrom,
   throwInDirections,
@@ -34,6 +32,21 @@ import {
   type Side,
   type Square,
 } from './pitch.ts';
+import {
+  agilityPass,
+  armourResult,
+  blockOutcome,
+  breakTackleBonus,
+  catchMod,
+  dodgeMod,
+  injuryResult,
+  interceptMod,
+  passMod,
+  passOutcome,
+  pickupMod,
+  testPasses,
+  type TestKind,
+} from './checks.ts';
 import { buildTeam, type TeamList } from './rosters.ts';
 import {
   ballLoose,
@@ -380,7 +393,6 @@ function settle(ctx: Ctx): boolean {
 // ---------------------------------------------------------------------------
 // Dice tests with re-rolls
 
-type TestKind = 'dodge' | 'rush' | 'pickup' | 'secure' | 'catch' | 'intercept' | 'standup' | 'pass';
 
 function rerollOptions(state: GameState, p: Player, kind: TestKind, tackleNegated: boolean): RerollSource[] {
   const opts: RerollSource[] = [];
@@ -409,25 +421,6 @@ function useReroll(ctx: Ctx, p: Player, source: RerollSource): void {
   ctx.events.push({ type: 'reroll', source, playerId: p.id });
 }
 
-/** Agility-style test: natural 1 fails, natural 6 passes, modified score clamped to 1..6. */
-function agilityPass(natural: number, mod: number, target: number): boolean {
-  if (natural === 1) return false;
-  if (natural === 6) return true;
-  return Math.min(6, Math.max(1, natural + mod)) >= target;
-}
-
-function evalTest(p: Player, kind: TestKind, natural: number, mod: number): boolean {
-  switch (kind) {
-    case 'rush':
-    case 'secure':
-      return natural >= 2;
-    case 'standup':
-      return natural >= 4;
-    default:
-      return agilityPass(natural, mod, p.ag);
-  }
-}
-
 const procTest = (ctx: Ctx, proc: Proc): StepResult => {
   const { state } = ctx;
   const p = player(state, proc['playerId']);
@@ -435,11 +428,10 @@ const procTest = (ctx: Ctx, proc: Proc): StepResult => {
   const mod = proc['mod'] as number;
   if (proc.stage === 'roll' || proc.stage === 'reroll') {
     const natural = ctx.dice.d6();
-    let success = evalTest(p, kind, natural, mod);
+    let success = testPasses(p, kind, natural, mod);
     // Break Tackle: once per turn, add a bonus to a dodge when it makes the difference.
     if (!success && kind === 'dodge' && hasSkill(p, 'BreakTackle') && !p.breakTackleUsed && natural !== 1) {
-      const bonus = p.st <= 3 ? 1 : p.st === 4 ? 2 : 3;
-      if (evalTest(p, kind, natural, mod + bonus)) {
+      if (testPasses(p, kind, natural, mod + breakTackleBonus(p))) {
         p.breakTackleUsed = true;
         success = true;
         ctx.events.push({ type: 'info', text: `${p.id} uses Break Tackle` });
@@ -547,7 +539,7 @@ const procMoveStep = (ctx: Ctx, proc: Proc): StepResult => {
     case 'dodge': {
       movePlayer(ctx, p, to);
       if (proc['marked']) {
-        const mod = hasSkill(p, 'Stunty') ? 0 : -markersOf(state, p.side, to).length;
+        const mod = dodgeMod(state, p, to);
         proc.stage = 'afterDodge';
         pushTest(state, p.id, 'dodge', mod, { tackleNegated: proc['tackleNegated'] });
         return 'wait';
@@ -571,7 +563,7 @@ const procMoveStep = (ctx: Ctx, proc: Proc): StepResult => {
           return 'wait';
         }
         proc.stage = 'afterPickup';
-        pushTest(state, p.id, 'pickup', -markersOf(state, p.side, to).length);
+        pushTest(state, p.id, 'pickup', pickupMod(state, p, to));
         return 'wait';
       }
       checkTouchdown(ctx);
@@ -634,30 +626,11 @@ function knockOver(ctx: Ctx, proc: Proc, p: Player, mightyBlow: boolean, note: s
 function armourAndInjury(ctx: Ctx, p: Player, mightyBlow: boolean): void {
   const a1 = ctx.dice.d6();
   const a2 = ctx.dice.d6();
-  let mbLeft = mightyBlow;
-  let broken = a1 + a2 >= effAv(p);
-  if (!broken && mbLeft && a1 + a2 + 1 >= effAv(p)) {
-    broken = true;
-    mbLeft = false;
-  }
+  const { broken, usedMightyBlow } = armourResult(a1 + a2, effAv(p), mightyBlow);
+  const mbLeft = mightyBlow && !usedMightyBlow;
   ctx.events.push({ type: 'roll', what: 'armour', playerId: p.id, dice: [a1, a2], target: effAv(p), modifier: mightyBlow && !mbLeft ? 1 : 0, success: broken });
   if (!broken) return;
   injury(ctx, p, mbLeft, false);
-}
-
-type InjuryResult = 'stunned' | 'ko' | 'cas';
-
-function injuryResult(state: GameState, p: Player, total: number): InjuryResult {
-  const stunty = hasSkill(p, 'Stunty');
-  let stunMax = stunty ? 6 : 7;
-  const koMax = stunty ? 8 : 9;
-  if (hasSkill(p, 'ThickSkull')) stunMax++;
-  if (total <= stunMax) return 'stunned';
-  if (total <= koMax) return 'ko';
-  // Sevens: 10 badly hurt, 11 seriously hurt, 12 dead (Stunty: 9-10 badly hurt).
-  // All of these remove the player for the rest of the game.
-  void state;
-  return 'cas';
 }
 
 function injury(ctx: Ctx, p: Player, mightyBlow: boolean, crowd: boolean): void {
@@ -665,10 +638,10 @@ function injury(ctx: Ctx, p: Player, mightyBlow: boolean, crowd: boolean): void 
   const i1 = ctx.dice.d6();
   const i2 = ctx.dice.d6();
   let total = i1 + i2;
-  let result = injuryResult(state, p, total);
-  if (mightyBlow && injuryResult(state, p, total + 1) !== result) {
+  let result = injuryResult(p, total);
+  if (mightyBlow && injuryResult(p, total + 1) !== result) {
     total += 1;
-    result = injuryResult(state, p, total);
+    result = injuryResult(p, total);
   }
   ctx.events.push({ type: 'roll', what: crowd ? 'crowd injury' : 'injury', playerId: p.id, dice: [i1, i2], modifier: total - i1 - i2 });
   if (result === 'stunned') {
@@ -744,7 +717,7 @@ const procCatch = (ctx: Ctx, proc: Proc): StepResult => {
       return 'wait';
     }
     proc.stage = 'result';
-    pushTest(state, p.id, 'catch', (proc['mod'] as number) - markersOf(state, p.side, square).length);
+    pushTest(state, p.id, 'catch', catchMod(state, p, square, proc['mod'] as number));
     return 'wait';
   }
   if (takeResult(state)) {
@@ -797,9 +770,9 @@ const procPass = (ctx: Ctx, proc: Proc): StepResult => {
   const from = p.pos!;
   switch (proc.stage) {
     case 'test': {
-      const range = passRange(from, target);
-      if (!range || state.ball.carrier !== p.id) throw new Error('Illegal pass');
-      proc['mod'] = PASS_MODIFIER[range] - markersOf(state, p.side, from).length;
+      const mod = passMod(state, p, from, target);
+      if (mod === null || state.ball.carrier !== p.id) throw new Error('Illegal pass');
+      proc['mod'] = mod;
       proc.stage = 'roll';
       return 'wait';
     }
@@ -807,10 +780,8 @@ const procPass = (ctx: Ctx, proc: Proc): StepResult => {
     case 'reroll': {
       const natural = ctx.dice.d6();
       const mod = proc['mod'] as number;
-      const modified = natural + mod;
       const pa = p.pa ?? 7;
-      // VERIFY: fumble on a natural 1 or a modified result below 1.
-      const outcome = natural === 1 || modified < 1 ? 'fumble' : natural === 6 || Math.min(6, modified) >= pa ? 'accurate' : 'inaccurate';
+      const outcome = passOutcome(natural, mod, pa);
       ctx.events.push({ type: 'roll', what: 'pass', playerId: p.id, dice: [natural], target: pa, modifier: mod, success: outcome === 'accurate' });
       if (outcome !== 'accurate' && proc.stage === 'roll') {
         const options = rerollOptions(state, p, 'pass', false);
@@ -859,14 +830,13 @@ const procPass = (ctx: Ctx, proc: Proc): StepResult => {
       // Interception: the best-placed opponent under the ruler may try.
       const end = left ? lastOnPitch : landing;
       const candidates = onPitchPlayers(state, other(p.side)).filter((q) => hasTackleZone(q) && q.pos && underRuler(from, end, q.pos));
-      const interceptMod = (q: Player): number =>
-        (outcome === 'accurate' ? -3 : -2) - markersOf(state, q.side, q.pos!).length - (hasSkill(q, 'Stunty') ? 1 : 0);
-      candidates.sort((a, b) => a.ag - interceptMod(a) - (b.ag - interceptMod(b)));
+      const iMod = (q: Player): number => interceptMod(state, q, outcome === 'accurate');
+      candidates.sort((a, b) => a.ag - iMod(a) - (b.ag - iMod(b)));
       const interceptor = candidates[0];
       if (interceptor) {
         const natural = ctx.dice.d6();
-        const ok = agilityPass(natural, interceptMod(interceptor), interceptor.ag);
-        ctx.events.push({ type: 'roll', what: 'intercept', playerId: interceptor.id, dice: [natural], target: interceptor.ag, modifier: interceptMod(interceptor), success: ok });
+        const ok = agilityPass(natural, iMod(interceptor), interceptor.ag);
+        ctx.events.push({ type: 'roll', what: 'intercept', playerId: interceptor.id, dice: [natural], target: interceptor.ag, modifier: iMod(interceptor), success: ok });
         if (ok) {
           state.ball = { pos: null, carrier: interceptor.id };
           ctx.events.push({ type: 'ball', pos: null, carrier: interceptor.id, note: 'intercepted' });
@@ -991,11 +961,10 @@ const procBlock = (ctx: Ctx, proc: Proc): StepResult => {
       return 'wait';
     }
     case 'resolve': {
-      let face = proc['face'] as BlockFace;
-      if (face === 'stumble') face = hasSkill(target, 'Dodge') && !hasSkill(attacker, 'Tackle') ? 'push' : 'defenderDown';
-      proc['attackerDown'] = face === 'attackerDown' || (face === 'bothDown' && !hasSkill(attacker, 'Block'));
-      proc['defenderDown'] = face === 'defenderDown' || (face === 'bothDown' && !hasSkill(target, 'Block'));
-      if (face === 'push' || face === 'defenderDown') {
+      const outcome = blockOutcome(attacker, target, proc['face'] as BlockFace);
+      proc['attackerDown'] = outcome.attackerDown;
+      proc['defenderDown'] = outcome.defenderDown;
+      if (outcome.pushed) {
         proc['targetFrom'] = target.pos;
         proc.stage = 'afterPush';
         state.stack.push({ t: 'pushChain', stage: 'choose', pusherFrom: attacker.pos, victimId: target.id, moves: [], attackerSide: attacker.side });

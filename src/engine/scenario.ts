@@ -53,6 +53,8 @@ export function scenario(opts: {
     if (pl.ag !== undefined) p.ag = pl.ag;
     if (pl.ma !== undefined) p.ma = pl.ma;
     if (pl.av !== undefined) p.av = pl.av;
+    // Scenarios use plain players: undo the Sevens Veteran and its MA penalty.
+    if (p.veteran && pl.ma === undefined) p.ma += 1;
     p.veteran = false;
   }
   if (opts.ball && 'carrier' in opts.ball) state.ball = { pos: null, carrier: opts.ball.carrier };

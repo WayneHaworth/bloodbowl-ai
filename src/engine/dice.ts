@@ -7,7 +7,7 @@
 /** Results on the block die, in face order. Two faces show Push. */
 export type BlockFace = 'attackerDown' | 'bothDown' | 'push' | 'stumble' | 'defenderDown';
 
-const BLOCK_FACES: readonly BlockFace[] = ['attackerDown', 'bothDown', 'push', 'push', 'stumble', 'defenderDown'];
+export const BLOCK_FACES: readonly BlockFace[] = ['attackerDown', 'bothDown', 'push', 'push', 'stumble', 'defenderDown'];
 
 export interface Dice {
   /** Uniform integer in 1..sides. */

@@ -2,9 +2,9 @@
 // It is a referee like the harness: it holds the real game, lets bots see only
 // botView (decision 0012), and records every action as a replay.
 
-import { BOTS, type Bot } from '../bot/index.ts';
+import { BOTS, passLanes, routes, safeSquares, tackleZones, threat, type Bot } from '../bot/index.ts';
 import { TEAM_LISTS, actingSide, botView, legalActions, type Action, type GameState, type Replay, type Side } from '../engine/index.ts';
-import { Board, shortPosition } from './board.ts';
+import { Board, shortPosition, type Overlay } from './board.ts';
 import { boardClick, buildModel, type UiState } from './controls.ts';
 import { formatEvent } from './log.ts';
 import { Session } from './session.ts';
@@ -31,6 +31,14 @@ app.innerHTML = `
     <button id="newGame" class="play-only watch-only primary">New game</button>
     <button id="pause" class="watch-only">Pause</button>
     <label class="replay-only file">Open replay <input id="file" type="file" accept=".json,application/json" /></label>
+    <span class="opt play-only watch-only replay-only">AI view <select id="overlay">
+      <option value="none">off</option>
+      <option value="routes">move odds (selected player)</option>
+      <option value="tz">tackle zones</option>
+      <option value="threat">threat next turn</option>
+      <option value="safe">safe squares</option>
+      <option value="pass">pass lanes (selected player)</option>
+    </select></span>
   </div>
   <section class="game">
     <div class="board-wrap"><canvas id="board"></canvas></div>
@@ -179,11 +187,13 @@ function render(): void {
   const live = session.atLive && mode !== 'replay';
   const legal = live ? legalActions(s) : [];
   const humanTurn = live && humanSide !== null && s.phase !== 'gameOver' && actingSide(s) === humanSide;
+  if (humanTurn && ui.selected && s.players.find((q) => q.id === ui.selected)?.side !== humanSide) ui = { selected: null, targeting: null };
   const model = humanTurn ? buildModel(s, legal, ui, { act: humanAct, setUi: (u) => { ui = u; render(); } }) : null;
 
   const wrap = document.querySelector<HTMLElement>('.board-wrap')!;
   board.layout(s.format, wrap.clientWidth, Math.max(260, window.innerHeight * 0.72));
-  board.draw({ state: s, highlights: model?.highlights ?? [], selected: humanTurn ? ui.selected : null });
+  const focus = overlayFocus(s);
+  board.draw({ state: s, highlights: model?.highlights ?? [], selected: humanTurn ? ui.selected : focus, overlay: buildOverlay(s, focus) });
 
   $('score').innerHTML = scoreLine(s);
   $('hint').innerHTML = model ? model.hint : statusLine(s, live);
@@ -203,6 +213,41 @@ function render(): void {
   seek.max = String(session.states.length - 1);
   seek.value = String(session.cursor);
   $('pos').textContent = `${session.cursor} / ${session.states.length - 1}`;
+}
+
+/** The player the AI view is about: the selected one, else whoever is acting, else the carrier. */
+function overlayFocus(s: GameState): string | null {
+  return ui.selected ?? s.activation?.playerId ?? s.ball.carrier ?? null;
+}
+
+/** What the AI sees, drawn over the pitch. Uses the same helpers the planner will. */
+function buildOverlay(s: GameState, focus: string | null): Overlay | null {
+  const kind = $<HTMLSelectElement>('overlay').value;
+  if (kind === 'none') return null;
+  const view = botView(s);
+  const p = focus ? view.players.find((q) => q.id === focus) : undefined;
+  const side: Side = p?.side ?? (s.phase === 'turn' ? s.active : (humanSide ?? 'home'));
+  const blank = (): number[][] => Array.from({ length: s.format.length }, () => new Array<number>(s.format.width).fill(NaN));
+  switch (kind) {
+    case 'tz':
+      return { kind: 'count', values: tackleZones(view, side) };
+    case 'threat':
+      return { kind: 'count', values: threat(view, side) };
+    case 'safe':
+      return { kind: 'chance', values: safeSquares(view, side).map((col) => col.map((v) => (v ? 1 : NaN))) };
+    case 'routes': {
+      const values = blank();
+      if (p && p.location === 'pitch' && p.stance === 'standing') {
+        for (const r of routes(view, p).values()) values[r.square.x]![r.square.y] = r.chance;
+      }
+      return { kind: 'chance', values };
+    }
+    case 'pass': {
+      if (!p || p.location !== 'pitch') return { kind: 'chance', values: blank() };
+      return { kind: 'chance', values: passLanes(view, p).map((col) => col.map((v) => (v > 0 ? v : NaN))) };
+    }
+  }
+  return null;
 }
 
 function scoreLine(s: GameState): string {
@@ -272,8 +317,17 @@ function renderLog(): void {
 // Wiring
 
 board.canvas.addEventListener('pointerdown', (e) => {
-  const s = session.live;
-  if (!session.atLive || mode === 'replay' || humanSide === null || s.phase === 'gameOver' || actingSide(s) !== humanSide) return;
+  const live = session.live;
+  const myTurn = mode === 'play' && session.atLive && humanSide !== null && live.phase !== 'gameOver' && actingSide(live) === humanSide;
+  if (!myTurn) {
+    // Watching, waiting or looking back: a tap picks whose eyes the AI view uses.
+    const square = board.squareAt(e.clientX, e.clientY);
+    const at = square ? session.viewed.players.find((q) => q.pos && q.pos.x === square.x && q.pos.y === square.y) : undefined;
+    ui = { selected: at && ui.selected !== at.id ? at.id : null, targeting: null };
+    render();
+    return;
+  }
+  const s = live;
   const square = board.squareAt(e.clientX, e.clientY);
   if (!square) return;
   const out = boardClick(s, legalActions(s), ui, square);
@@ -291,6 +345,7 @@ $('pause').onclick = () => {
   schedule();
 };
 $('speed').onchange = schedule;
+$('overlay').onchange = () => render();
 const seekTo = (i: number): void => {
   session.seek(i);
   render();

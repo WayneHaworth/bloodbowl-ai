@@ -9,3 +9,5 @@ export const BOTS: Record<string, BotFactory> = {
   random: randomBot,
   greedy: greedyBot,
 };
+export { routes, type Route, type RouteOptions } from './pathfind.ts';
+export { tackleZones, threat, safeSquares, passLanes, grid, at, type Grid } from './heat.ts';

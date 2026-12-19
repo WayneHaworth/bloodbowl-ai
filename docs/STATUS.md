@@ -2,7 +2,7 @@
 
 Update this file at the end of every session.
 
-**Phase:** 2 done (viewer, harness, baseline bots); Phase 3 next
+**Phase:** 3 done (odds, routes, heat maps, AI view); Phase 4 next
 **Edition:** Third Season (decision 0011)
 **Last updated:** 2026-12-19
 
@@ -46,12 +46,18 @@ Update this file at the end of every session.
   portrait phone the pitch is drawn upright. Greedy beats random 40 of 40;
   greedy mirror games split evenly. About 0.1 s per game.
 
+- Phase 3: roll rules pulled into `src/engine/checks.ts` and shared by the
+  engine and the new odds module (decision 0013). Odds for rolls, sequences
+  with re-rolls, blocks, armour and injury, passes; simulation tests prove
+  they match the engine. Risk-based routes and heat maps in `src/bot/`. The
+  viewer's "AI view" menu overlays move odds, tackle zones, threat, safe
+  squares and pass lanes; tap a player to see the board through their eyes.
+
 ## Next
 
-1. Phase 3: probability helpers (odds of each roll and of action
-   sequences, with re-rolls), pathfinding by risk, heat maps (tackle
-   zones, threat range, safe squares, pass lanes), and a debug overlay in
-   the viewer to show them.
+1. Phase 4: intention vocabulary (cage, screen, blitz the carrier, score,
+   grind, stall) and an orchestrator that commits to an intention for
+   several turns instead of re-deciding from scratch.
 2. Check the `VERIFY` approximations listed in docs/RULES.md.
 3. Deferred rules: fouls, jumping over prone players, stalling, weather,
    remaining kick-off events, Distracted.
@@ -66,6 +72,8 @@ Update this file at the end of every session.
 - Rulebook extracts come from fan-shared PDFs; the text extraction on some
   pages interleaves columns, so search both the layout and reading-order
   extracts when looking something up.
+- `passCompletion` treats inaccurate passes as failures and lets the pass
+  and the catch draw on the same team re-roll pool; both slightly rough.
 - Greedy bot is a baseline only: it huddles around the carrier, never
   passes, and rarely scores. Not representative of the real AI.
 - Viewer setup: the default formation cannot be adjusted afterwards (the
