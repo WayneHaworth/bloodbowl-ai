@@ -15,6 +15,7 @@ import { measure } from '../intent/situation.ts';
 import { DEFAULT_WEIGHTS, prepare, type Weights } from './evaluate.ts';
 import type { Plan } from './imagine.ts';
 import { beamTurn } from './beam.ts';
+import { scoreThisTurn, scoreThreshold } from './score.ts';
 
 /** A planner with some weights changed (the tuner uses this). */
 export const makePlanner = (overrides: Partial<Weights> = {}): BotFactory => (): Bot => {
@@ -46,6 +47,16 @@ export const makePlanner = (overrides: Partial<Weights> = {}): BotFactory => ():
       const { intention } = orchestrator.choose(new Reading(ctx, cageMemo));
       const weights: Weights = { ...base, stall: intention.name === 'stall' };
       weightsNow = weights;
+      // A touchdown this turn beats any position: take a good enough chain first.
+      const chain = scoreThisTurn(ctx);
+      if (chain && chain.chance >= scoreThreshold(ctx.sit.turnsLeft, weights.scoreNow, weights.stall, weights.stallTurns)) {
+        const go = ctx.activation(chain.plan);
+        if (go) {
+          plan = { ...chain.plan, left: [...chain.plan.path], finished: false };
+          lastWhy = `${chain.plan.why} (${Math.round(chain.chance * 100)}%)`;
+          return go;
+        }
+      }
       const ours = new Map(ctx.free().map((p) => [p.id, ctx.bareRoutesOf(p)]));
       const pick = beamTurn(ctx, prepare(view, weights, ours));
       if (pick) {
