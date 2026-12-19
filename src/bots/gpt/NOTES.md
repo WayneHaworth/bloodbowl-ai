@@ -65,6 +65,20 @@ The league result is significant. The direct v4 matchup is inconclusive
 76.0% to 75.6%. A separate shared eval check of live v4 against tagged v4
 matched every one of the baseline's 300 self-play pair margins.
 
+### Freeze and proposed league
+
+Tagged `gpt-v5` at `a810f30` before running the held-out leaderboard. The
+proposal in decision 0017 replaces GPT's seat only. The new baseline
+`eval/gpt-v5.json` includes v5 self-play. Its other 900 paired margins
+exactly matched the qualifying run. Use the outgoing league in decision
+0017 when checking the original gate.
+
+The held-out round robin had 3,000 games. V5 finished first, 908/210/82
+over its 1,200 games (84.4%, 1.58 TD for and 0.28 against per game).
+The margin against Gemini was +0.77 compared with +0.83 for v4 on the old
+board. The held-out numbers are descriptive only. No policy changes were
+selected on those games.
+
 ### Lessons and next checks
 
 * A safe square for the helper can be the only approach square for the hitter.
