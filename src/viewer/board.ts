@@ -231,9 +231,10 @@ export class Board {
         if (v === undefined || Number.isNaN(v) || (o.kind === 'count' && v === 0)) continue;
         const p = this.px(sq(x, y));
         if (o.kind === 'chance') {
-          // Red (risky) through amber to clear (safe).
-          const hue = Math.round(v * 120);
-          ctx.fillStyle = `hsla(${hue}, 70%, 45%, ${v >= 0.999 ? 0.18 : 0.5})`;
+          // Red (risky) through amber; certain squares get a pale wash.
+          // Certain squares get a pale wash (green would vanish on the pitch).
+          const hue = Math.round(v * 60);
+          ctx.fillStyle = v >= 0.999 ? 'rgba(255, 255, 255, 0.16)' : `hsla(${hue}, 80%, 45%, 0.55)`;
           ctx.fillRect(p.x + 1, p.y + 1, cell - 2, cell - 2);
           if (v < 0.999) {
             ctx.fillStyle = '#fff';
