@@ -60,7 +60,7 @@ app.innerHTML = `
         <button data-camera="sideline">Sideline</button>
         <button data-camera="saved" id="savedView" disabled>My view</button>
         <button id="saveView" title="Save the current camera as My view">Save angle</button>
-        <button id="labels" aria-pressed="true">Labels</button>
+        <button id="labels" aria-pressed="false">Labels</button>
       </span>
       <small id="tableStatus" role="status"></small>
     </div>

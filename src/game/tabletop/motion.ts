@@ -68,5 +68,5 @@ export function movement(figures: T.Group) {
     return busy;
   }
 
-  return { lift, carry, release, place, tick, clear: () => trips.clear() };
+  return { lift, carry, release, place, tick, holding: () => !!held, clear: () => trips.clear() };
 }

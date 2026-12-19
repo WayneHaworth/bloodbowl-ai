@@ -80,3 +80,21 @@ and off-pitch events use the log only. Normal and slow playback allow time
 for a roll to land. Fast and instant show a compact result per batch.
 Try stepping through a block and declining a re-roll. The faces should
 stay the same through the choice and when revisiting the same frame.
+
+## Picking up a model and frame pacing
+
+The grid fades in on a legal hand lift and fades out on a release or
+cancellation. Clear the pickup checkbox in Lighting for a persistent grid.
+Grid opacity still controls peak intensity. Camera > Labels restores the
+role letters. Hover cards and the team and possession rings stay available.
+
+A denser low-discrepancy scatter fills gaps in the turf. A vertex shader
+bends the tips with two waves. The light reuses its shadow map while
+casters and lighting are stationary. Reduced motion stops the wind and
+skips the grid fades. Setting wind strength to zero also lets the table
+stop drawing when stationary. Hidden tabs and the 2D view skip rendering.
+
+The counter measures scene renders. Frame cap defaults to 120 FPS during
+interaction. Wind only defaults to 30 FPS to spare the GPU between moves.
+Match cap lets the breeze run at the active limit. Neither ceiling can
+force a slow device or a slower display to reach the selected rate.

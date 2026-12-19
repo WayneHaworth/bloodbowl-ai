@@ -140,3 +140,19 @@ selected on those games.
   browser frame intervals, not GPU time. Check weaker hardware next.
   The optional bundle is now 999 kB (275 kB gzip). Dice are projected UI,
   visible only for player d6 checks and blocks. The log is the full record.
+
+### Denser turf and frame pacing
+
+- Decision 0018 includes the lift-only grid, optional role letters, wind
+  and frame controls. The 20% grid fades over 145 ms up and 320 ms down.
+  Grass now reaches 880,000 blades at maximum Sevens density and zoom.
+  The 75% default and the distance adjustment reduce that count.
+- Verified a legal lift, movement and release in Chrome. The game rendered
+  120 FPS during a camera move at 1440 by 900 on Wayne's WebGPU machine.
+  At rest the meter showed 30 FPS, 60 FPS or 120 FPS with the corresponding
+  wind-only limits. Wind off stopped the scene and repeated pitch samples
+  were identical. Reduced motion also stopped it. Limits survived reload.
+- The lower idle ceiling initially looked like a performance problem.
+  Show the mode in the counter and give it a separate control. Treat these
+  readings as scene renders, not GPU timing or a power measurement.
+  Next check sustained performance on lower power hardware and at 4K.

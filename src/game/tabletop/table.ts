@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu';
 import { uniform } from 'three/tsl';
 import { rollDisplay } from './rolls.ts';
+import { frameGate, fpsMeter, gridFade } from './timing.ts';
 import { effects } from './effects.ts';
 import { readLook, type Look } from './settings.ts';
 import hall from './hall.webp';
@@ -50,7 +51,18 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   const scene = new T.Scene();
   const oak = await room(renderer, canvas, scene);
+  const ready = frameGate();
+  const measure = fpsMeter();
+  const fade = gridFade();
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const counter = document.createElement('span');
+  counter.id = 'tableFps';
+  counter.textContent = 'FPS';
+  counter.title = '3D frames rendered per second. Change the active and wind-only limits in Lighting.';
+  let idleTimer: number | undefined;
   let pending = false;
+  let dirty = false;
+  let wasMoving = false;
   const cam = camera(canvas, refresh);
   const lens = cam.lens;
   const rolls = rollDisplay(refresh);
@@ -62,6 +74,9 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
   const sun = new T.DirectionalLight(0xffe3bd, 2.44);
   sun.position.set(-8, 12, 5);
   sun.castShadow = true;
+  // Blades receive light but never cast shadows. A breeze can reuse the
+  // light's depth map while the miniatures and lamps stay in place.
+  sun.shadow.autoUpdate = false;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.normalBias = .018;
   sun.shadow.bias = -.0002;
@@ -85,7 +100,8 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
     rim.color.setHex(0xb5ceff);
     scene.environmentIntensity = look.reflections / 100;
     renderer.toneMappingExposure = look.exposure / 100;
-    grid.value = look.grid / 100;
+    counter.hidden = !look.counter;
+    sun.shadow.needsUpdate = true;
     wear.value = look.wear / 100;
     lens.fov = look.fov;
     lens.updateProjectionMatrix();
@@ -117,21 +133,39 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
   let format: FormatConfig | undefined;
   let pitch: ReturnType<typeof buildPitch> | undefined;
   let previous: BoardView | undefined;
-  let labels = true;
+  let labels = false;
   let width = 0, height = 0;
 
   setLook(look);
 
-  // Sleeping between input events is important for the bot's thinking time.
+  reduced.addEventListener('change', refresh);
+  document.addEventListener('visibilitychange', refresh);
+
   function refresh() {
-    if (pending || canvas.hidden || !format) return;
+    dirty = true;
+    requestFrame();
+  }
+
+  function requestFrame() {
+    if (pending || canvas.hidden || document.hidden || !format) return;
     pending = true;
     requestAnimationFrame(now => {
       pending = false;
-      if (canvas.hidden) return;
+      if (canvas.hidden || document.hidden) return;
+      const windOnly = !dirty;
+      const cap = windOnly && look.windCap ? Math.min(look.cap || Infinity, look.windCap) : look.cap;
+      if (!ready(now, cap)) return requestFrame();
+      dirty = false;
       try {
+        const windy = !reduced.matches && !!(look.wind && look.grass && look.density);
+        const showGrid = !look.liftGrid || motion.holding();
+        const opacity = fade(now, showGrid, reduced.matches);
+        grid.value = opacity * look.grid / 100;
         const moving = cam.tick(now);
         const busy = motion.tick(now);
+        const moved = busy || (motion.holding() && !windOnly);
+        if (moved || wasMoving) sun.shadow.needsUpdate = true;
+        wasMoving = moved;
         rolls.position(projectRoll, width, height);
         if (holder) {
           ball.position.copy(holder.position);
@@ -141,7 +175,7 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
         }
         const pixels = height / (2 * cam.distance() * Math.tan(T.MathUtils.degToRad(lens.fov / 2)));
         if (pitch) {
-          pitch.grass(figures, ball, look.grass, look.density, pixels);
+          pitch.grass(figures, ball, look, pixels, now, windy);
           pitch.overlay.position.y = .005 + (look.density ? look.grass * .00088 : 0);
         }
         if (look.effects) {
@@ -156,7 +190,16 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
             renderer.render(scene, lens);
           }
         } else renderer.render(scene, lens);
-        if (busy || moving) refresh();
+        dirty ||= busy || moving || opacity !== +showGrid;
+        const reading = measure(now);
+        if (reading && reading !== counter.textContent) counter.textContent = reading;
+        if (counter.hasAttribute('data-wind') !== windOnly) counter.toggleAttribute('data-wind', windOnly);
+        if (idleTimer !== undefined) {
+          window.clearTimeout(idleTimer);
+          idleTimer = undefined;
+        }
+        if (dirty || windy) requestFrame();
+        else idleTimer = window.setTimeout(() => { counter.textContent = 'Idle'; }, 750);
       } catch (error) {
         onFailure(error);
       }
@@ -203,22 +246,22 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
       body.scale.setScalar(.68);
       body.position.set(0, .31 + sign * .06, -sign * .47);
     }
-    const letter = player.stance === 'stunned' ? 'Z' : shortPosition(player.position).charAt(0);
-    const colour = used ? '#3b3842' : player.side === 'home' ? '#144a98' : '#a12413';
-    const code = colour + letter;
-    if (!badges.has(code)) badges.set(code, badge(letter, colour));
-    const tag = new T.Sprite(badges.get(code)!);
-    tag.scale.setScalar(.36);
-    tag.visible = labels || down;
-    tag.position.set(0, down ? .52 : .16, 0);
-    stand.add(tag);
-    figures.add(stand);
     if (player.id === s.ball.carrier) holder = stand;
     if (player.id === view.selected) {
       selected.visible = true;
       selected.position.copy(stand.userData.rest);
       selected.position.y = .018;
     }
+    figures.add(stand);
+    if (!labels) return;
+    const letter = player.stance === 'stunned' ? 'Z' : shortPosition(player.position).charAt(0);
+    const colour = used ? '#3b3842' : player.side === 'home' ? '#144a98' : '#a12413';
+    const code = colour + letter;
+    if (!badges.has(code)) badges.set(code, badge(letter, colour));
+    const tag = new T.Sprite(badges.get(code)!);
+    tag.scale.setScalar(.36);
+    tag.position.set(0, down ? .52 : .16, 0);
+    stand.add(tag);
   }
 
   function draw(view: BoardView, w: number, h: number) {
@@ -245,6 +288,7 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
     chalk.needsUpdate = true;
     if (previous?.state !== s || previous.selected !== view.selected) {
       if (previous && previous.state !== s) cancel();
+      sun.shadow.needsUpdate = true;
       const old = new Map(figures.children.map(obj => [obj.name, obj]));
       if (changed || s.phase === 'setup' && !s.players.some(p => p.pos)) motion.clear();
       holder = undefined;
@@ -320,7 +364,7 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
 
   const backend = renderer.coordinateSystem === T.WebGPUCoordinateSystem ? 'WebGPU' : 'WebGL 2';
   return {
-    draw, cam, rolls, setLabels, screenX, backend, cancel, setLook,
+    draw, cam, rolls, counter, setLabels, screenX, backend, cancel, setLook,
     getLook: () => look,
     onFallback: (callback: () => void) => { report = callback; },
   };

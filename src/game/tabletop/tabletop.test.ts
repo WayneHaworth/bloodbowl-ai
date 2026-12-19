@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ELEVENS, SEVENS } from '../../engine/index.ts';
 import { centre, framing, square, tray } from './coordinates.ts';
 import { dials, parseLook, presets, ranges } from './settings.ts';
+import { frameGate, fpsMeter, gridFade } from './timing.ts';
 import { casts } from './rolls.ts';
 import { bindHand } from './hand.ts';
 
@@ -143,5 +144,53 @@ describe('tabletop dice', () => {
       { type: 'roll', what: 'kick deviation', dice: [4, 5] },
     ], pieces, pieces);
     expect(list.map(r => r.caption)).toEqual(['Pickup · 1', 'Pickup · 5']);
+  });
+});
+
+describe('tabletop frame pacing', () => {
+  it.each([60, 120, 144, 165, 240])('keeps the active cap at a %i Hz refresh rate', hz => {
+    const gate = frameGate();
+    const measure = fpsMeter();
+    let count = 0;
+    let reading: string | undefined;
+    for (let i = 0; i < 5 * hz; i++) {
+      const now = i * 1000 / hz;
+      if (!gate(now, 120)) continue;
+      reading = measure(now) ?? reading;
+      count++;
+    }
+    const expected = Math.min(120, hz);
+    expect(count).toBe(5 * expected);
+    expect(reading).toBe(expected + ' FPS');
+  });
+
+  it('can wake for input before the next breeze and skips missed deadlines', () => {
+    const gate = frameGate();
+    expect(gate(0, 30)).toBe(true);
+    expect(gate(9, 30)).toBe(false);
+    expect(gate(12, 120)).toBe(true);
+    expect(gate(16, 120)).toBe(false);
+    expect(gate(900, 120)).toBe(true);
+    expect(gate(901, 120)).toBe(false);
+    expect(gate(902, 0)).toBe(true);
+  });
+
+  it('reverses a partially faded grid and honours reduced motion', () => {
+    const fade = gridFade();
+    expect(fade(0, true, false)).toBe(0);
+    expect(fade(145, true, false)).toBe(1);
+    expect(fade(200, false, false)).toBe(1);
+    expect(fade(360, false, false)).toBe(.5);
+    expect(fade(361, true, false)).toBe(.5);
+    expect(fade(550, true, false)).toBe(1);
+    expect(fade(551, false, true)).toBe(0);
+  });
+
+  it('keeps display and motion preferences within the supported choices', () => {
+    expect(parseLook({ cap: 144, windCap: -1, wind: 600, liftGrid: 'no', counter: 1 })).toMatchObject({
+      cap: 120, windCap: 30, wind: 100, liftGrid: true, counter: true,
+    });
+    const custom = { cap: 60, windCap: 0, wind: 0, counter: false, liftGrid: false, grid: 0 };
+    expect(parseLook(custom)).toMatchObject(custom);
   });
 });

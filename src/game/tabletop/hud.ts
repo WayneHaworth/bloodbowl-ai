@@ -1,4 +1,4 @@
-import { dials, parseLook, presets, ranges, remember, type Look } from './settings.ts';
+import { caps, windCaps, dials, parseLook, presets, ranges, remember, type Look } from './settings.ts';
 import type { createTable } from './table.ts';
 import './hud.css';
 
@@ -54,6 +54,13 @@ export function mountHud(table: Table) {
     <section class="drawer" id="menu-light" hidden>
       <h2>Lighting &amp; lens</h2>
       <div class="presets">${Object.keys(presets).map(name => `<button data-look="${name}">${name}</button>`).join('')}</div>
+      <div class="effects-row performance">
+        <label><input type="checkbox" id="showFps"> FPS counter</label>
+        <label>Frame cap <select id="frameCap">${caps.map(n => `<option value="${n}">${n || 'Display'}</option>`).join('')}</select></label>
+      </div>
+      <label class="effects-row performance">Wind only, table at rest
+        <select id="windCap">${windCaps.map(n => `<option value="${n}">${n ? n + ' FPS' : 'Match cap'}</option>`).join('')}</select>
+      </label>
       <div id="dials"></div>
       <div class="effects-row"><label><input type="checkbox" id="post"> Lens &amp; shading</label><button id="resetLight">Reset</button></div>
       <small id="graphics"></small>
@@ -137,13 +144,28 @@ export function mountHud(table: Table) {
 
   let look = table.getLook();
   const post = get('post') as HTMLInputElement;
+  const fps = get('showFps') as HTMLInputElement;
+  const cap = get('frameCap') as HTMLSelectElement;
+  const windCap = get('windCap') as HTMLSelectElement;
+  get('back2d').after(table.counter);
   get('dials').innerHTML = dials.map(key => {
     const [label, min, max] = ranges[key];
     return `<label>${label}<input type="range" id="dial-${key}" min="${min}" max="${max}"><output id="out-${key}"></output></label>`;
   }).join('');
+  const liftGrid = document.createElement('input');
+  liftGrid.type = 'checkbox';
+  liftGrid.id = 'liftGrid';
+  const gridOption = document.createElement('label');
+  gridOption.append(liftGrid, 'Show grid only while holding a player');
+  get('dial-grid').parentElement!.after(gridOption);
+
   function show(next: Look) {
     look = next;
     post.checked = look.effects;
+    fps.checked = look.counter;
+    cap.value = String(look.cap);
+    windCap.value = String(look.windCap);
+    liftGrid.checked = look.liftGrid;
     for (const key of dials) {
       const control = get('dial-' + key) as HTMLInputElement;
       control.value = String(look[key]);
@@ -167,7 +189,13 @@ export function mountHud(table: Table) {
     const dial = get('dial-' + key) as HTMLInputElement;
     dial.oninput = () => update({ ...look, [key]: dial.valueAsNumber });
   }
-  for (const b of root.querySelectorAll<HTMLButtonElement>('[data-look]')) b.onclick = () => update({ ...presets[b.dataset['look']!]! });
+  for (const b of root.querySelectorAll<HTMLButtonElement>('[data-look]')) b.onclick = () => update({
+    ...presets[b.dataset['look']!]!, cap: look.cap, windCap: look.windCap, counter: look.counter, liftGrid: look.liftGrid,
+  });
+  fps.onchange = () => update({ ...look, counter: fps.checked });
+  cap.onchange = () => update(parseLook({ ...look, cap: Number(cap.value) }));
+  windCap.onchange = () => update(parseLook({ ...look, windCap: Number(windCap.value) }));
+  liftGrid.onchange = () => update({ ...look, liftGrid: liftGrid.checked });
   post.onchange = () => update({ ...look, effects: post.checked });
   get('resetLight').onclick = () => update(parseLook(null));
   table.onFallback(() => { show(table.getLook()); get('graphics').textContent = 'Using basic lighting on this device'; });

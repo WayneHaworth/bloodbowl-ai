@@ -134,7 +134,7 @@ export function buildPitch(f: FormatConfig, guides: T.CanvasTexture, oak: T.Text
   // Break up the turf and the permanent field markings together.
   const clumps = texture(grain, squares.mul(.049)).r;
   const dirt = patches.sub(.8).mul(2.4).add(clumps.mul(.32)).add(fibres.mul(.16));
-  const worn = dirt.smoothstep(.37, 1.04).mul(wear);
+  const worn = dirt.smoothstep(.55, 1.19).mul(wear);
   const earth = mix(vec3(.115, .062, .027), vec3(.26, .17, .064), clumps);
   const dye = mix(texture(turf, fieldUV).rgb, earth, worn);
   const paint = dye.mul(fibres).mul(patches);
