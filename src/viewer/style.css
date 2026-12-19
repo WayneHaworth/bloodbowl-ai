@@ -1,0 +1,10 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  background: #1b1d1f;
+  color: #e6e6e6;
+}
+body { margin: 0; padding: 16px; }
+h1 { font-size: 1.4rem; margin: 0 0 0.5rem; }
+canvas { display: block; border-radius: 4px; max-width: 100%; }
+.small { font-size: 0.8rem; color: #9a9a9a; }

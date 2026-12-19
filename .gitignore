@@ -1,0 +1,12 @@
+# Rulebook and any extract of it stay local. Never commit anything in here.
+reference/
+*.pdf
+*.epub
+
+# Build and tooling
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+.vite/

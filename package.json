@@ -1,0 +1,23 @@
+{
+  "name": "bloodbowl-ai",
+  "version": "0.0.1",
+  "private": true,
+  "description": "A human-looking Blood Bowl AI on a headless TypeScript rules engine. Unofficial fan project.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
+    "dev": "vite",
+    "build": "vite build",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "guard": "node scripts/guard-rulebook.mjs",
+    "guard:all": "node scripts/guard-rulebook.mjs --all"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}
