@@ -17,14 +17,26 @@ export function agilityPass(natural: number, mod: number, target: number): boole
   return Math.min(6, Math.max(1, natural + mod)) >= target;
 }
 
+/** The unmodified target for a test: 2+ to rush or secure, 4+ to stand up, otherwise the player's Agility. */
+export function testTarget(p: Player, kind: TestKind): number {
+  switch (kind) {
+    case 'rush':
+    case 'secure':
+      return 2;
+    case 'standup':
+      return 4;
+    default:
+      return p.ag;
+  }
+}
+
 /** Whether a natural roll passes a test of this kind for this player. */
 export function testPasses(p: Player, kind: TestKind, natural: number, mod: number): boolean {
   switch (kind) {
     case 'rush':
     case 'secure':
-      return natural >= 2;
     case 'standup':
-      return natural >= 4;
+      return natural >= testTarget(p, kind);
     default:
       return agilityPass(natural, mod, p.ag);
   }

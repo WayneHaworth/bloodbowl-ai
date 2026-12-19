@@ -7,6 +7,7 @@ self-approved (the overseer's own shared change, open to Wayne's veto).
 
 | Date | Branch | Verdict | What |
 | --- | --- | --- | --- |
+| 2026-12-19 | main (Claude) | self-approved | Viewer play aids (decision 0016): previews, card, plain log, undo, Hint; engine roll targets; optional Bot.intent |
 | 2026-12-19 | main (Claude) | self-approved | Merge oversight: review script, rules fingerprint, this log |
 | 2026-12-19 | main (Claude) | self-approved | Gate refuses incomplete baselines; per-AI notes files |
 | 2026-12-19 | main (Claude) | approved by Wayne | One repo for three AIs (decision 0014) |

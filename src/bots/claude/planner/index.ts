@@ -28,6 +28,12 @@ export const makePlanner = (overrides: Partial<Weights> = {}): BotFactory => ():
   return {
     name: 'planner',
     explain: () => (orchestrator.label ? `${orchestrator.label}${lastWhy ? `: ${lastWhy}` : ''}` : ''),
+    intent: () => {
+      if (!plan) return null;
+      const f = plan.finish;
+      const targetId = f?.type === 'handoff' ? f.targetId : f?.type === 'pass' ? f.receiverId : plan.target;
+      return { playerId: plan.playerId, path: plan.path, ...(targetId ? { targetId } : {}), ...(f?.type === 'pass' ? { square: f.square } : {}) };
+    },
     decide(view, legal): Action {
       if (view.prompt) return answer(view, legal, weightsNow);
       const auto = legal.find((a) => a.type === 'setupAuto');

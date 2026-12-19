@@ -45,6 +45,7 @@ import {
   passOutcome,
   pickupMod,
   testPasses,
+  testTarget,
   type TestKind,
 } from './checks.ts';
 import { buildTeam, type TeamList } from './rosters.ts';
@@ -437,7 +438,7 @@ const procTest = (ctx: Ctx, proc: Proc): StepResult => {
         ctx.events.push({ type: 'info', text: `${p.id} uses Break Tackle` });
       }
     }
-    ctx.events.push({ type: 'roll', what: kind, playerId: p.id, dice: [natural], target: p.ag, modifier: mod, success });
+    ctx.events.push({ type: 'roll', what: kind, playerId: p.id, dice: [natural], target: testTarget(p, kind), modifier: mod, success });
     if (!success && proc.stage === 'roll') {
       const options = rerollOptions(state, p, kind, proc['tackleNegated'] === true);
       if (options.length > 0) {
