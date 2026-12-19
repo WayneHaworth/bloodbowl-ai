@@ -34,6 +34,9 @@ a 3D client and two-player online play can sit on top without engine changes.
   not bypass it with `--no-verify`.
 - No Games Workshop art, logos or names of products beyond what the
   disclaimer needs. Non-commercial.
+- **Imports carry `.ts` extensions and only erasable TypeScript syntax is
+  used** (no enums, no constructor parameter properties), so Node runs the
+  code directly. `tsconfig.json` enforces this.
 - **The engine is headless and pure.** No DOM, canvas or Node-only APIs in
   `src/engine/`. State is plain data that clones cheaply. All randomness goes
   through the injectable dice source so games replay exactly.
@@ -52,7 +55,9 @@ a 3D client and two-player online play can sit on top without engine changes.
 
 ```
 src/engine/   rules engine (pure TS, no rendering)
-src/bot/      AI: helpers, intentions, planner, style layer (later phases)
+src/bot/      AI: Bot interface, baseline bots, match runner; later helpers,
+              intentions, planner, style layer
+src/harness/  Node-only tools (tournament); runs TS directly with node
 src/viewer/   browser viewer (canvas), deployed to Pages
 scripts/      repo tooling (rulebook guard)
 docs/         status, architecture, AI design, rules coverage, decisions
@@ -64,7 +69,9 @@ reference/    LOCAL ONLY: rulebook PDF and text extract (gitignored)
 ```powershell
 npm install        # deps + installs .githooks as the hooks path
 npm test           # vitest, run once
-npm run typecheck  # tsc --noEmit
+npm run typecheck  # tsc, browser config plus Node config (tsconfig.node.json)
+npm run tournament -- --a greedy --b random --games 200 --save 5
+                   # bot vs bot results; --save writes replays to replays/
 npm run dev        # viewer dev server
 npm run build      # viewer build to dist/
 npm run guard      # rulebook guard on staged changes

@@ -26,6 +26,9 @@ export interface BoardView {
   selected: string | null;
 }
 
+/** Position without the team prefix: 'Human Blitzer' becomes 'Blitzer'. */
+export const shortPosition = (position: string): string => position.split(' ').pop() ?? position;
+
 export const TEAM_COLOURS = { home: '#4a78c2', away: '#c4553a' } as const;
 
 const HIGHLIGHT: Record<HighlightKind, string> = {
@@ -187,7 +190,7 @@ export class Board {
     ctx.font = `600 ${Math.round(cell * 0.36)}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(pl.position.charAt(0).toUpperCase(), cx, cy + 1);
+    ctx.fillText(shortPosition(pl.position).charAt(0).toUpperCase(), cx, cy + 1);
     if (pl.stance === 'stunned') {
       ctx.font = `600 ${Math.round(cell * 0.26)}px system-ui, sans-serif`;
       ctx.fillStyle = '#f5c846';

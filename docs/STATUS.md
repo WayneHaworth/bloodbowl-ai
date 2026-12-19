@@ -2,7 +2,7 @@
 
 Update this file at the end of every session.
 
-**Phase:** 1, rules engine (core done; Phase 2 next)
+**Phase:** 2 done (viewer, harness, baseline bots); Phase 3 next
 **Edition:** Third Season (decision 0011)
 **Last updated:** 2026-12-19
 
@@ -38,16 +38,23 @@ Update this file at the end of every session.
   games checking invariants after every action, plus a determinism check.
 - Bots cannot see the dice: `botView(state)` hides the seeded dice state and
   `apply()` refuses to roll hidden dice (decision 0012, `view.test.ts`).
+- Phase 2: `Bot` interface (sees only `botView`), random and greedy bots,
+  a shared match runner that records replays (seed plus actions), the Node
+  tournament harness (`npm run tournament`), and the viewer: play against a
+  bot, watch bot vs bot at four speeds, scrub through any game, download and
+  open replays. Viewer controls are derived from `legalActions`; on a
+  portrait phone the pitch is drawn upright. Greedy beats random 40 of 40;
+  greedy mirror games split evenly. About 0.1 s per game.
 
 ## Next
 
-1. Phase 2: canvas viewer (play vs bot, bot vs bot, replay scrubber),
-   Node tournament harness, random and greedy bots.
-2. Check the `VERIFY` approximations listed in docs/RULES.md (pass ranges,
-   interception corridor, push priority, fumble threshold, throw-in).
+1. Phase 3: probability helpers (odds of each roll and of action
+   sequences, with re-rolls), pathfinding by risk, heat maps (tackle
+   zones, threat range, safe squares, pass lanes), and a debug overlay in
+   the viewer to show them.
+2. Check the `VERIFY` approximations listed in docs/RULES.md.
 3. Deferred rules: fouls, jumping over prone players, stalling, weather,
-   remaining kick-off events (Get the Ref, Alert Defence, High Kick, Quick
-   Snap, Charge), Distracted.
+   remaining kick-off events, Distracted.
 4. Re-check the 11s `verify` format rows against the snapshot.
 
 ## Known issues
@@ -59,7 +66,13 @@ Update this file at the end of every session.
 - Rulebook extracts come from fan-shared PDFs; the text extraction on some
   pages interleaves columns, so search both the layout and reading-order
   extracts when looking something up.
-- Viewer is a placeholder until Phase 2.
+- Greedy bot is a baseline only: it huddles around the carrier, never
+  passes, and rarely scores. Not representative of the real AI.
+- Viewer setup: the default formation cannot be adjusted afterwards (the
+  engine applies it in one go); manual placement works from scratch.
+- The desktop app's preview tool reads the home folder's launch config and
+  refuses this project's folder, so viewer checks happen on the live Pages
+  site after a push.
 - Several kick-off events are logged but not applied (they need player
   moves). Random games run about 0.1 s each, mostly `structuredClone`;
   fine for now, revisit before self-play tuning.

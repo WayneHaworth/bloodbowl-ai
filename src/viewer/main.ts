@@ -4,7 +4,7 @@
 
 import { BOTS, type Bot } from '../bot/index.ts';
 import { TEAM_LISTS, actingSide, botView, legalActions, type Action, type GameState, type Replay, type Side } from '../engine/index.ts';
-import { Board } from './board.ts';
+import { Board, shortPosition } from './board.ts';
 import { boardClick, buildModel, type UiState } from './controls.ts';
 import { formatEvent } from './log.ts';
 import { Session } from './session.ts';
@@ -242,7 +242,7 @@ function renderDugouts(s: GameState, pickable: string[]): void {
       for (const p of list) {
         const chip = document.createElement('button');
         chip.className = `chip ${side}${ui.selected === p.id ? ' selected' : ''}`;
-        chip.textContent = `${p.position} ${p.id}`;
+        chip.textContent = `${shortPosition(p.position)} ${p.id}`;
         chip.disabled = !pickable.includes(p.id);
         chip.onclick = () => {
           ui = { selected: ui.selected === p.id ? null : p.id, targeting: null };

@@ -1,6 +1,7 @@
 // Turns engine events into short, readable log lines (HTML).
 
 import type { GameEvent, GameState } from '../engine/index.ts';
+import { shortPosition } from './board.ts';
 
 const FACE: Record<string, string> = {
   attackerDown: 'Player down',
@@ -16,7 +17,7 @@ const esc = (s: string): string => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '
 export function who(state: GameState, id: string | undefined): string {
   const p = id ? state.players.find((q) => q.id === id) : undefined;
   if (!p) return '';
-  return `<span class="${p.side}">${esc(p.position)} ${p.id}</span>`;
+  return `<span class="${p.side}">${esc(shortPosition(p.position))} ${p.id}</span>`;
 }
 
 const teamName = (state: GameState, side: 'home' | 'away'): string => `<span class="${side}">${esc(state.teams[side].name)}</span>`;
@@ -26,7 +27,9 @@ export function formatEvent(state: GameState, e: GameEvent): { html: string; kin
   switch (e.type) {
     case 'roll': {
       const need = e.target !== undefined && e.success !== undefined && !['armour', 'injury', 'crowd injury'].includes(e.what) ? ` (${e.target}+${e.modifier ? `, ${e.modifier > 0 ? '+' : ''}${e.modifier}` : ''})` : '';
-      const result = e.success === undefined ? '' : e.success ? ' <b class="ok">ok</b>' : ' <b class="bad">failed</b>';
+      const armour = e.what === 'armour';
+      const result =
+        e.success === undefined ? '' : armour ? (e.success ? ' <b class="bad">broken</b>' : ' <b class="ok">holds</b>') : e.success ? ' <b class="ok">ok</b>' : ' <b class="bad">failed</b>';
       const subject = e.playerId ? `${who(state, e.playerId)} ` : '';
       if (e.what === 'bounce' || e.what === 'scatter') return { html: `ball ${e.what}s`, kind: 'minor' };
       return { html: `${subject}${esc(e.what)}: ${e.dice.join(' + ')}${need}${result}`, kind: 'roll' };
