@@ -158,8 +158,8 @@ canvas { display: block; border-radius: 4px; touch-action: manipulation; box-sha
 .dugout { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .dugout .lbl { margin-right: 4px; }
 .chip { font-size: 0.74rem; padding: 2px 8px; min-height: 26px; border-radius: 3px; background: var(--tile); }
-.chip.home { border-left: 2px solid var(--home); }
-.chip.away { border-left: 2px solid var(--away); }
+.chip.home { color: var(--home); }
+.chip.away { color: var(--away); }
 .chip.selected { border-color: var(--amber); color: #fff; }
 .chip:disabled { opacity: 0.75; }
 
@@ -241,13 +241,12 @@ canvas { display: block; border-radius: 4px; touch-action: manipulation; box-sha
 .banner {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   min-width: 260px; max-width: min(460px, 86%); padding: 12px 18px;
-  background: rgba(20, 23, 28, 0.88); border: 1px solid var(--faint); border-left: 3px solid var(--long); border-radius: 6px;
+  background: rgba(20, 23, 28, 0.88); border: 1px solid var(--faint); border-radius: 6px;
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
   display: flex; flex-direction: column; gap: 4px; line-height: 1.4;
   opacity: 0; pointer-events: none; transition: opacity 0.25s ease;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
 }
-.banner.touchdown { border-left-color: var(--amber); }
 .banner b { font-size: 0.82rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--long); }
 .banner.touchdown b { color: var(--amber); }
 .banner span { font-size: 0.92rem; }
