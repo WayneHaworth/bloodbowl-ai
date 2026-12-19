@@ -27,8 +27,10 @@ Update this file at the end of every session.
 
 ## Next
 
-1. Get a Third Season core rules source into `reference/` (official book
-   preferred) and re-check every `verify` row in docs/RULES.md.
+1. Re-check every `verify` row in docs/RULES.md against the local Third
+   Season snapshot (`reference/bb2025-site/`). Replace the snapshot with the
+   official rulebook PDF when Wayne has one. The Sevens pitch length is not
+   in the snapshot: confirm 20 squares from a physical Sevens board.
 2. Phase 1 engine core: game state types, team rosters (one matchup, humans vs
    orcs), setup, kick-off, move with dodge and going for it, block with block
    dice, pick-up, pass, catch, hand-off, armour and injury, turnovers,
@@ -39,8 +41,10 @@ Update this file at the end of every session.
 
 ## Known issues
 
-- Switched to Third Season; the 2020 books in `reference/` are superseded
-  and no official 2025 core rulebook is there yet.
+- Switched to Third Season; the 2020 books in `reference/` are superseded.
+  The 2025 rules come from a local snapshot of an unofficial transcription
+  (core rules, Spike! Journal 19 to 23, team rosters), covered by the guard.
+  No official 2025 rulebook yet.
 - Rulebook extracts come from fan-shared PDFs; the text extraction on some
   pages interleaves columns, so search both the layout and reading-order
   extracts when looking something up.

@@ -11,8 +11,11 @@ Sources:
 
 - **S22:** Spike! Journal 22, the Third Season Sevens rules. Primary source
   for anything Sevens-specific.
-- **Core 2025:** the Third Season core rules. No official copy in
-  `reference/` yet; see "Source status" below.
+- **Core 2025:** the Third Season core rules. No official copy yet. Working
+  source: a local snapshot of an online transcription (Blood Bowl Base,
+  taken 2026-12-19) in `reference/bb2025-site/`, one text file per page.
+  Cite as `Site: <page> / <section heading>`, for example
+  `Site: the_game_of_blood_bowl / Rushing`. See "Source status" below.
 - **Core / DZ (2020):** the 2020 core rulebook and Death Zone 2021 in
   `reference/` (printed page numbers; PDF page = printed + 1 for Core, + 2
   for DZ). Superseded. Use only where the 2025 rules are confirmed
@@ -24,7 +27,8 @@ unconfirmed source, must be checked against the 2025 rules).
 ### Source status
 
 Until a Third Season core rulebook is in `reference/`, 2025 core rules can
-only be checked against an unofficial online transcription. Rows checked that
+only be checked against the local snapshot of an unofficial transcription
+(no live site dependency). The guard's text check covers the snapshot. Rows checked that
 way say so. Any value still taken from the 2020 books is marked `verify`.
 
 Reliability check (2026-12-19): the transcription site (Blood Bowl Base) also
