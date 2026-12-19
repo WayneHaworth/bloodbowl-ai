@@ -17,5 +17,5 @@
     "types": ["vite/client"]
   },
   "include": ["src"],
-  "exclude": ["src/league"]
+  "exclude": ["src/league", "src/bots/*/tools"]
 }
