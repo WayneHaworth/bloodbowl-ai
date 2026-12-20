@@ -343,3 +343,16 @@ push, stand-off and knockdown outcomes. Do not adopt without a full gate.
 Decision 0026 retires historical Claude opponents from routine matches.
 Use the four frozen seats for the next GPT gate. Keep the old opponent
 list explicit when reproducing a previous promotion.
+
+## First four-owner round robin
+
+The 1,800 held-out games put GPT v6 at 71.1% and Kip v15 at 69.8%.
+Kip conceded 0.52 per game, GPT 0.60. GPT scored 1.37, Kip 1.13.
+The 300 direct games averaged +0.10 TD per game for GPT. These are
+descriptive standings. No significance claim or tuning on this sample.
+
+Separately on development seeds 5000 to 5099, Kip v15 beat GPT v5,
+249/153/198, +0.120 TD per game (95% CI +0.011 to +0.229, p 0.0306).
+The Orc mirror accounted for 67 of the 72 net touchdowns. The local
+dated import and grok-v15 are the same Git object e76691c. Reproduce with
+npm run eval -- --a kip@grok-v15 --b gpt_v5@gpt-v5 --pairs 100 --jobs 8.
