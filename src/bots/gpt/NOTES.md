@@ -1,5 +1,85 @@
 # GPT coaching notes
 
+## 2026-12-20, opening scoring lanes
+
+I used the saved `eval/gpt-v5.json` baseline. Its 1,200 matched pairs
+cover the four members on main at `513b537`, all three matchups and
+development seeds 5000 through 5099. Kip stayed outside the league.
+
+### What changed
+
+A teammate can free a runner by pushing a defender just one square. V5
+valued the knockdown but credited all other safe results with the original
+scoring chance. It also missed defenders further along the route.
+
+* Reserve the player who starts the best scoring play and their intended
+  receiver. Consider defenders covering the approach as well as those
+  marking the ball or potential scorers.
+* For each candidate hit, use engine block odds. Build separate boards for
+  a prone defender and for each simple push onto an empty square. Rerun
+  the routes and scoring search. Weight the best push and the knockdown
+  separately, with zero credit for a turnover.
+* Remember where to push and leave the vacated square open. At the prompt,
+  use only an offered option. Replan the next activation after the real rolls.
+
+V6 looks for smaller improvements even on fairly good scoring chances.
+Certain scores still come first. Both this threshold change and the search
+were tested together. The gate measures the combined policy.
+
+### Development trials
+
+Changes in TD margin per game relative to the same seeds in the baseline.
+These smaller trials overlap with the full evaluation.
+
+| Trial | Games | vs v5 | vs intent | vs planner | Overall |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Earlier outlets and assists, more selective finishing | 648 | -0.116 | -0.241 | -0.208 | -0.188 |
+| More marking pressure and earlier scoring attempts | 384 | +0.036 | -0.161 | | -0.063 |
+| Price pushes separately and reserve the scoring pair | 624 | +0.196 | +0.016 | | +0.106 |
+
+Dropped the first two approaches. Neither trial isolates the effect of the
+scoreboard. V6 still uses the same turn-based scoring threshold as v5.
+
+### Tactical checks and limitations
+
+* In the Orc mirror on seed 5002 with v6 at home, seek to action 77. V5
+  would move the thrower. V6 blocks, pushes the marker aside and holds,
+  then blitzes, hands off and scores at action 107.
+* In 30 development replays (seeds 5000 to 5004, both sides, all matchups)
+  the live v5 entry matched its tag at all 3,816 activation boundaries.
+  V6 picked a different first action on 49 of its 1,873 decisions there.
+  This compares action identities, not subsequent paths or prompts.
+* This is a short search. A knockdown leaves the defender prone on their
+  old square in the estimate. Simple pushes assume the defender stays up.
+  Chain pushes, crowd exits and ball bounces use the existing prompt
+  heuristics. A safe standoff gets the original scoring chance. A risky
+  approach may consume a team reroll that the scoring route also expects.
+* Next, check alternatives for the hitter and the receiver's run after a
+  transfer. Keep the time budget small by first testing whether a perfect
+  result could improve the current play. The engine remains unchanged.
+
+### Full gate against the outgoing league
+
+`npm run eval -- --a gpt_v6 --pairs 100 --jobs 16 --baseline eval/gpt-v5.json`
+
+**Gate: PASS.** The mean gain was +0.092 TD per game (95% CI +0.051 to
++0.133, z 4.38, p < 0.0001). The direct v5 margin was +0.193 (95% CI
++0.097 to +0.289, z 3.94, p < 0.0001). Each opponent represents 300
+pairs. The 2,400 games took 488 seconds with 16 workers.
+
+| Opponent | W/D/L | Points | TD margin | Change from v5 (95% half-width) |
+| --- | ---: | ---: | ---: | ---: |
+| planner@claude-beam | 472/89/39 | 86.1% | +1.463 | +0.135 +/- 0.089 |
+| gemini@gemini-v3 | 380/153/67 | 76.1% | +0.863 | +0.018 +/- 0.070 |
+| gpt_v5@gpt-v5 | 258/146/196 | 55.2% | +0.193 | +0.193 +/- 0.096 |
+| intent@claude-beam | 484/93/23 | 88.4% | +1.465 | +0.020 +/- 0.067 |
+| League | 1594/481/325 | 76.4% | +0.996 | +0.092 +/- 0.041 |
+
+The clearest gains came against v5 and planner. Gains against Gemini and
+intent were individually inconclusive. Against v5, the Human mirror was
+also inconclusive (+0.080, p 0.3285). Human vs Orc gained +0.180 and
+Orc vs Orc gained +0.320. These breakdowns are descriptive.
+
 ## 2026-12-19, support on defence
 
 The baseline for this challenge is `gpt_v4@gpt-v4` against the league in main at
