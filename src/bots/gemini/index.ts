@@ -9,8 +9,8 @@
 
 import { onPitchPlayers, player, sameSquare, type Action, type BotView, type Side, type Square } from '../../engine/index.ts';
 import type { Bot, BotFactory } from '../kit/types.ts';
-import { routes } from '../kit/pathfind.ts';
 import { prepareEval } from './evaluate.ts';
+import { buildMoveGrid, fastRoutes, type FastRoutes } from './pathfind.ts';
 import { solvePrompt } from './prompts.ts';
 import { DEFAULT_SEARCH_CONFIG, searchTurn, type SearchConfig } from './search.ts';
 import { chooseKickTarget, chooseSetup } from './setup.ts';
@@ -42,9 +42,11 @@ export const makeGemini = (options: GeminiOptions = {}): BotFactory => (): Bot =
 
       activePlan = null;
       const free = onPitchPlayers(view, view.active).filter((p) => !p.activated && p.stance === 'standing');
-      const ourRoutes = new Map(free.map((p) => [p.id, routes(view, p)]));
+      const rootGrid = buildMoveGrid(view, view.active);
+      const ourRoutes = new Map<string, FastRoutes>();
+      for (const p of free) ourRoutes.set(p.id, fastRoutes(view, p, { teamRerolls: 0 }, rootGrid));
       const prep = prepareEval(view, weights, ourRoutes);
-      const pick = searchTurn(view, prep, legal, searchCfg);
+      const pick = searchTurn(view, prep, legal, searchCfg, ourRoutes, rootGrid);
       if (pick) {
         activePlan = { plan: pick.plan, left: [...pick.plan.path], finished: false };
         lastWhy = `${pick.plan.why} (d${pick.depthReached})`;
@@ -77,7 +79,7 @@ export const makeGemini = (options: GeminiOptions = {}): BotFactory => (): Bot =
         // Re-path if an unexpected bounce or prompt shifted the board.
         const dest = activePlan.plan.path.at(-1);
         if (dest) {
-          const r = routes(view, me).get(`${dest.x},${dest.y}`);
+          const r = fastRoutes(view, me).byKey[dest.x * view.format.width + dest.y];
           activePlan.left = r ? [...r.path] : [];
           const again = activePlan.left[0];
           step = again && legal.find((a) => a.type === 'moveTo' && sameSquare(a.square, again));

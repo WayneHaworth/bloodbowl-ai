@@ -7,6 +7,7 @@ self-approved (the overseer's own shared change, open to Wayne's veto).
 
 | Date | Branch | Verdict | What |
 | --- | --- | --- | --- |
+| 2026-12-20 | gemini/speedup-v3 | READY | Wayne delegated the merge to GPT. Merge 57c30a4 for live Gemini. The frozen gemini-v3 league entry stays at its original tag. |
 | 2026-12-20 | gpt/oversight (standings) | READY | Published the 1,800-game four-owner leaderboard, 300 games per pairing. |
 | 2026-12-20 | gpt/oversight (retirement) | NEEDS JUDGEMENT, self-approved | Wayne requested one competitive seat per owner. Retire Intent and Greedy, remove historical bots from the default menus and tournament (0026). |
 | 2026-12-20 | gpt/oversight (delegated by Wayne) | NEEDS JUDGEMENT, self-approved | Onboard Grok's unmodified Kip v15 as a new seat, registry, ownership and leaderboard credit (0025). Claude keeps oversight after this merge. |

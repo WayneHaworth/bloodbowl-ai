@@ -1,37 +1,27 @@
-// Rich tactical board evaluation for Blood Bowl 7s (GrodBot-inspired).
-// Units: touchdown = 100.
-//
-// Evaluates:
-// - Role-weighted material (ST, MA, AG, AV, skills) + numerical advantage
-// - Offense: possession, progress, 1-turn scoring corridor, clock pressure,
-//   exact blitz danger, cage corner coverage, sideline surf risk, receiver threat
-// - Defense: opponent scoring threat, progress through our tackle zones,
-//   spaced 2-square defensive screen, safe carrier tagging, avoiding bad basing
-// - Loose ball: race to recover + tackle zones covering the ball
-// - Re-roll economy: remaining team re-rolls valued by turns left
+// Rich tactical board evaluation for gemini_v3 (optimized, zero behavior change).
+// Uses:
+// - cachedBlockOdds() instead of recomputing 6^dice enumerations
+// - fastRoutes() with shared MoveGrid instead of bot/danger.ts enemyRoutes()
+// - Flat typed arrays for enemyArrive, ourSafe, and theirCarrierThreat BFS
+// - indexBoardScratch() for zero-allocation board indexing in evaluateBoard()
 
 import {
   blockDiceCount,
-  blockOdds,
   distance,
   effMa,
   hasSkill,
-  hasTackleZone,
   isScoringSquare,
-  neighbours,
   onPitch,
   type BotView,
   type Player,
   type Side,
   type Square,
 } from '../../engine/index.ts';
-import { enemyRoutes } from '../kit/danger.ts';
-import type { Route } from '../kit/pathfind.ts';
 import {
   RUSH_ODDS,
   distToEndZone,
   forwardDir,
-  indexBoard,
+  indexBoardScratch,
   isOnSideline,
   occAt,
   playerValue,
@@ -39,9 +29,22 @@ import {
   sqKey,
   type BoardIndex,
 } from './board.ts';
+import { cachedBlockOdds } from './odds_cache.ts';
+import { buildMoveGrid, fastRoutes, type FastRoutes } from './pathfind.ts';
 import type { EvalWeights } from './types.ts';
 
 export const TD_VALUE = 100;
+
+const DX = [-1, -1, -1, 0, 0, 1, 1, 1] as const;
+const DY = [-1, 0, 1, -1, 1, -1, 0, 1] as const;
+
+export interface EnemyArriveEntry {
+  ma: number;
+  /** Route step length per sqKey (-1 if unreachable). */
+  steps: Int16Array;
+  /** Route chance per sqKey. */
+  chance: Float64Array;
+}
 
 export interface EvalPrep {
   side: Side;
@@ -49,19 +52,54 @@ export interface EvalPrep {
   turnsLeft: number;
   scoreDiff: number;
   weights: EvalWeights;
-  /** Opponent movement routes from their current board positions (for fast blitz danger checks). */
-  enemyArrive: Map<string, { ma: number; squares: Map<number, { steps: number; chance: number }> }>;
-  /** Safe routes for our currently unactivated players (for imagining cage/screen completion). */
-  ourSafe: Map<string, Map<number, Route>>;
+  /** Opponent movement routes from their current board positions (flat typed arrays). */
+  enemyArrive: Map<string, EnemyArriveEntry>;
+  /** Safe route step lengths for our currently unactivated players (flat Int32Array, -1 = unreachable). */
+  ourSafeLen: Map<string, Int32Array>;
+}
+
+/**
+ * Exact equivalent of bot/danger.ts:enemyRoutes() using fastRoutes() and one shared MoveGrid.
+ */
+function buildEnemyArrive(view: BotView, side: Side, them: Side): Map<string, EnemyArriveEntry> {
+  const f = view.format;
+  const size = f.length * f.width;
+  const out = new Map<string, EnemyArriveEntry>();
+
+  const anyOurs = view.players.find((p) => p.side === side && p.location === 'pitch' && p.pos);
+  if (!anyOurs) return out;
+
+  // Match bot/danger.ts:enemyRoutes(view, anyOurs) exactly:
+  // search on `view` directly with `fresh` opponent copies (standing, skills unused).
+  const grid = buildMoveGrid(view, them);
+  for (const e of view.players) {
+    if (e.side !== them || e.location !== 'pitch' || !e.pos || e.stance === 'stunned') continue;
+    const ma = effMa(e) - (e.stance === 'prone' ? 3 : 0);
+    if (ma < 0) continue;
+    const fresh = { ...e, stance: 'standing' as const, dodgeSkillUsed: false, breakTackleUsed: false };
+    const fr = fastRoutes(view, fresh, { maLeft: ma, rushesLeft: 2, teamRerolls: 0 }, grid);
+    const steps = new Int16Array(size);
+    steps.fill(-1);
+    const chance = new Float64Array(size);
+    for (let i = 0; i < fr.list.length; i++) {
+      const r = fr.list[i]!;
+      const k = r.square.x * f.width + r.square.y;
+      steps[k] = r.len;
+      chance[k] = r.chance;
+    }
+    out.set(e.id, { ma, steps, chance });
+  }
+  return out;
 }
 
 export function prepareEval(
   view: BotView,
   weights: EvalWeights,
-  ourRoutes: Map<string, Map<string, Route>>,
+  ourRoutes: Map<string, FastRoutes>,
   forSide?: Side,
 ): EvalPrep {
   const f = view.format;
+  const size = f.length * f.width;
   const side = forSide ?? view.active;
   const them: Side = side === 'home' ? 'away' : 'home';
   const team = view.teams[side];
@@ -69,34 +107,22 @@ export function prepareEval(
   const turnsLeft = Math.max(1, f.turnsPerHalf - team.turn + 1);
   const scoreDiff = team.score - opp.score;
 
-  const enemyArrive: EvalPrep['enemyArrive'] = new Map();
-  const anyOurs = view.players.find((p) => p.side === side && p.location === 'pitch' && p.pos);
-  if (anyOurs) {
-    for (const [id, info] of enemyRoutes(view, anyOurs)) {
-      const squares = new Map<number, { steps: number; chance: number }>();
-      for (const [k, r] of info.routes) {
-        squares.set(sqKey(f, r.square), { steps: r.path.length, chance: r.chance });
-      }
-      const e = view.players.find((p) => p.id === id);
-      if (e) {
-        enemyArrive.set(id, {
-          ma: effMa(e) - (e.stance === 'prone' ? 3 : 0),
-          squares,
-        });
+  const enemyArrive = buildEnemyArrive(view, side, them);
+
+  const ourSafeLen = new Map<string, Int32Array>();
+  for (const [id, fr] of ourRoutes) {
+    const arr = new Int32Array(size);
+    arr.fill(-1);
+    for (let i = 0; i < fr.list.length; i++) {
+      const r = fr.list[i]!;
+      if (r.dodges === 0 && r.rushes === 0) {
+        arr[r.square.x * f.width + r.square.y] = r.len;
       }
     }
+    ourSafeLen.set(id, arr);
   }
 
-  const ourSafe = new Map<string, Map<number, Route>>();
-  for (const [id, rmap] of ourRoutes) {
-    const m = new Map<number, Route>();
-    for (const r of rmap.values()) {
-      if (r.dodges === 0 && r.rushes === 0) m.set(sqKey(f, r.square), r);
-    }
-    ourSafe.set(id, m);
-  }
-
-  return { side, them, turnsLeft, scoreDiff, weights, enemyArrive, ourSafe };
+  return { side, them, turnsLeft, scoreDiff, weights, enemyArrive, ourSafeLen };
 }
 
 /** Dynamic value of a team re-roll given turns left in the half. */
@@ -107,8 +133,6 @@ export function dynamicRerollValue(prep: EvalPrep): number {
 
 /** Value of scoring a touchdown right now (clock-aware, never blindly stalling if vulnerable). */
 export function scoreNowValue(prep: EvalPrep): number {
-  // Always strongly value scoring in Blood Bowl 7s (short halves, high variance).
-  // Only slightly prefer holding if winning with many turns left (safe clock management).
   if (prep.scoreDiff > 0 && prep.turnsLeft >= 3) return TD_VALUE - 4;
   return TD_VALUE;
 }
@@ -116,15 +140,35 @@ export function scoreNowValue(prep: EvalPrep): number {
 /** Exact blitz danger: chance our carrier on `s` is knocked down next turn. */
 export function carrierBlitzDanger(board: BotView, idx: BoardIndex, prep: EvalPrep, c: Player, s: Square): number {
   const f = idx.f;
+  const len = f.length;
+  const wid = f.width;
   let surviveAdj = 1;
   let bestBlitz = 0;
 
-  const freeAdj: Square[] = [];
-  for (const n of neighbours(f, s)) {
-    if (!occAt(idx, n)) freeAdj.push(n);
+  // Collect up to 8 free adjacent squares without allocating neighbours().
+  const sx = s.x;
+  const sy = s.y;
+  const freeX = new Int8Array(8);
+  const freeY = new Int8Array(8);
+  const freeK = new Int32Array(8);
+  let freeN = 0;
+  for (let d = 0; d < 8; d++) {
+    const nx = sx + DX[d]!;
+    const ny = sy + DY[d]!;
+    if (nx >= 0 && nx < len && ny >= 0 && ny < wid) {
+      const nk = nx * wid + ny;
+      if (!idx.occ[nk]) {
+        freeX[freeN] = nx;
+        freeY[freeN] = ny;
+        freeK[freeN] = nk;
+        freeN++;
+      }
+    }
   }
 
-  for (const e of idx.theirPitch) {
+  const enemies = idx.theirPitch;
+  for (let ei = 0; ei < enemies.length; ei++) {
+    const e = enemies[ei]!;
     if (!e.pos || e.stance === 'stunned') continue;
     if (e.stance === 'standing' && distance(e.pos, s) === 1) {
       surviveAdj *= 1 - knockChance(board, prep, e, e.pos, c);
@@ -133,19 +177,22 @@ export function carrierBlitzDanger(board: BotView, idx: BoardIndex, prep: EvalPr
     const arr = prep.enemyArrive.get(e.id);
     if (!arr) continue;
     const ma = Math.min(arr.ma, effMa(e) - (e.stance === 'prone' ? 3 : 0));
+    const stepsArr = arr.steps;
+    const chanceArr = arr.chance;
     let bestArrive = 0;
-    let fromSq: Square | null = null;
-    for (const n of freeAdj) {
-      const r = arr.squares.get(sqKey(f, n));
-      if (!r) continue;
-      const ch = r.steps < ma ? r.chance : r.steps < ma + 2 ? r.chance * RUSH_ODDS : 0;
+    let bestFi = -1;
+    for (let fi = 0; fi < freeN; fi++) {
+      const fk = freeK[fi]!;
+      const st = stepsArr[fk]!;
+      if (st < 0) continue;
+      const ch = st < ma ? chanceArr[fk]! : st < ma + 2 ? chanceArr[fk]! * RUSH_ODDS : 0;
       if (ch > bestArrive) {
         bestArrive = ch;
-        fromSq = n;
+        bestFi = fi;
       }
     }
-    if (fromSq && bestArrive > 0) {
-      const kd = bestArrive * knockChance(board, prep, e, fromSq, c);
+    if (bestFi >= 0 && bestArrive > 0) {
+      const kd = bestArrive * knockChance(board, prep, e, { x: freeX[bestFi]!, y: freeY[bestFi]! }, c);
       if (kd > bestBlitz) bestBlitz = kd;
     }
   }
@@ -157,7 +204,7 @@ function knockChance(board: BotView, prep: EvalPrep, e: Player, from: Square, c:
   const stance = e.stance;
   e.pos = from;
   e.stance = 'standing';
-  const o = blockOdds(board, e, c, board.teams[prep.them].rerollsLeft > 0);
+  const o = cachedBlockOdds(board, e, c, board.teams[prep.them].rerollsLeft > 0);
   e.pos = pos;
   e.stance = stance;
   return o.defenderDown + o.bothDown;
@@ -168,14 +215,19 @@ function knockChance(board: BotView, prep: EvalPrep, e: Player, from: Square, c:
  */
 export function evaluateBoard(board: BotView, prep: EvalPrep): number {
   const w = prep.weights;
-  const idx = indexBoard(board, prep.side);
+  const idx = indexBoardScratch(board, prep.side);
   const f = idx.f;
+  const wid = f.width;
   let score = 0;
 
   // 1. Material (role-weighted) + numerical advantage (huge in Sevens).
+  // Exact original ourPitch-then-theirPitch summation order for bit-identical IEEE-754 floats.
   let ourStanding = 0;
   let theirStanding = 0;
-  for (const p of idx.ourPitch) {
+  const ourPitch = idx.ourPitch;
+  const theirPitch = idx.theirPitch;
+  for (let i = 0; i < ourPitch.length; i++) {
+    const p = ourPitch[i]!;
     const pv = playerValue(p);
     if (p.stance === 'standing') {
       ourStanding++;
@@ -186,7 +238,8 @@ export function evaluateBoard(board: BotView, prep: EvalPrep): number {
       score += w.material * pv * w.stunnedShare;
     }
   }
-  for (const p of idx.theirPitch) {
+  for (let i = 0; i < theirPitch.length; i++) {
+    const p = theirPitch[i]!;
     const pv = playerValue(p);
     if (p.stance === 'standing') {
       theirStanding++;
@@ -228,37 +281,46 @@ export function evaluateBoard(board: BotView, prep: EvalPrep): number {
 
     // Sideline penalty (crowd surf risk with the ball!).
     if (isOnSideline(f, c.pos)) {
-      const enemyNear = idx.theirPitch.some((e) => e.pos && e.stance === 'standing' && distance(e.pos, c.pos!) <= 2);
+      let enemyNear = false;
+      for (let i = 0; i < theirPitch.length; i++) {
+        const e = theirPitch[i]!;
+        if (e.pos && e.stance === 'standing' && distance(e.pos, c.pos) <= 2) {
+          enemyNear = true;
+          break;
+        }
+      }
       score -= w.carrierSideline * (enemyNear ? 1.5 : 0.7);
     }
 
-    // Cage corner quality around carrier.
+    // Cage corner quality around carrier (exact [dir, -dir] order for bit-identical float sum).
     const dir = forwardDir(prep.side);
-    const corners: Square[] = [
-      { x: c.pos.x + dir, y: c.pos.y - 1 },
-      { x: c.pos.x + dir, y: c.pos.y + 1 },
-      { x: c.pos.x - dir, y: c.pos.y - 1 },
-      { x: c.pos.x - dir, y: c.pos.y + 1 },
-    ];
-    for (const s of corners) {
-      if (!onPitch(f, s)) continue;
-      const occ = occAt(idx, s);
-      if (occ && occ.side === prep.side && occ.stance === 'standing') {
-        let bonus = w.cageCorner;
-        if (hasSkill(occ, 'Block') || hasSkill(occ, 'Guard')) bonus *= 1.25;
-        score += bonus;
+    const cx = c.pos.x;
+    const cy = c.pos.y;
+    for (const dx of [dir, -dir]) {
+      for (const dy of [-1, 1]) {
+        const sx = cx + dx;
+        const sy = cy + dy;
+        if (sx < 0 || sx >= f.length || sy < 0 || sy >= wid) continue;
+        const occ = idx.occ[sx * wid + sy];
+        if (occ && occ.side === prep.side && occ.stance === 'standing') {
+          let bonus = w.cageCorner;
+          if (hasSkill(occ, 'Block') || hasSkill(occ, 'Guard')) bonus *= 1.25;
+          score += bonus;
+        }
       }
     }
 
     // Forward receiver threat (standing teammate ahead in handoff/quick-pass range, not heavily marked).
     let bestRec = 0;
-    for (const mate of idx.ourPitch) {
+    const cReach = effMa(c) + 1;
+    for (let i = 0; i < ourPitch.length; i++) {
+      const mate = ourPitch[i]!;
       if (mate.id === c.id || !mate.pos || mate.stance !== 'standing') continue;
       const mProg = progressOf(f, prep.side, mate.pos);
       if (mProg <= prog + 1) continue;
       const d = distance(c.pos, mate.pos);
-      if (d <= effMa(c) + 1) {
-        const marks = idx.theirTz[sqKey(f, mate.pos)]!;
+      if (d <= cReach) {
+        const marks = idx.theirTz[mate.pos.x * wid + mate.pos.y]!;
         const recGo = distToEndZone(f, prep.side, mate.pos);
         const q = (marks === 0 ? 1.0 : marks === 1 ? 0.55 : 0.15) * (recGo <= effMa(mate) ? 1.3 : 0.8);
         if (q > bestRec) bestRec = q;
@@ -273,22 +335,20 @@ export function evaluateBoard(board: BotView, prep: EvalPrep): number {
     const cProg = progressOf(f, prep.them, c.pos);
     const dirToOurEnd = forwardDir(prep.them);
     let screenCount = 0;
-    for (const p of idx.ourPitch) {
+    for (let i = 0; i < ourPitch.length; i++) {
+      const p = ourPitch[i]!;
       if (!p.pos || p.stance !== 'standing') continue;
       const pProg = progressOf(f, prep.them, p.pos);
-      // Player is between enemy carrier and our end zone.
       if (pProg > cProg && pProg <= cProg + 6) {
         const dy = Math.abs(p.pos.y - c.pos.y);
         if (dy <= 4) {
-          // Higher value when NOT giving up free blocks (classic 2-square screen).
-          const marks = idx.theirTz[sqKey(f, p.pos)]!;
+          const marks = idx.theirTz[p.pos.x * wid + p.pos.y]!;
           const relX = (p.pos.x - c.pos.x) * dirToOurEnd;
           if (relX >= 1 && relX <= 4) {
             screenCount += marks === 0 ? 1.0 : marks === 1 ? 0.5 : 0.15;
           }
         }
       }
-      // Safe carrier tagging bonus.
       if (distance(p.pos, c.pos) === 1) {
         const isSafe = hasSkill(p, 'Block') || hasSkill(p, 'Dodge') || hasSkill(p, 'Guard');
         score += w.tagCarrier * (isSafe ? 1.15 : 0.65);
@@ -301,70 +361,113 @@ export function evaluateBoard(board: BotView, prep: EvalPrep): number {
   }
 
   // 4. General positional hygiene for our players: sideline exposure & bad basing.
-  for (const p of idx.ourPitch) {
+  for (let i = 0; i < ourPitch.length; i++) {
+    const p = ourPitch[i]!;
     if (!p.pos || p.stance !== 'standing') continue;
     if (c && p.id === c.id) continue;
 
-    // Sideline exposure when enemy stands nearby.
     if (isOnSideline(f, p.pos)) {
-      const adjEnemy = idx.theirPitch.some((e) => e.pos && e.stance === 'standing' && distance(e.pos, p.pos!) === 1);
+      let adjEnemy = false;
+      for (let j = 0; j < theirPitch.length; j++) {
+        const e = theirPitch[j]!;
+        if (e.pos && e.stance === 'standing' && distance(e.pos, p.pos) === 1) {
+          adjEnemy = true;
+          break;
+        }
+      }
       if (adjEnemy) score -= w.sidelineExpose;
     }
 
-    // Bad basing: standing next to an enemy who can get a free 2-die block on us (especially non-Block players).
-    if (idx.theirTz[sqKey(f, p.pos)]! > 0) {
+    if (idx.theirTz[p.pos.x * wid + p.pos.y]! > 0) {
       let worst = 0;
-      for (const e of idx.theirPitch) {
+      const pBlock = hasSkill(p, 'Block');
+      for (let j = 0; j < theirPitch.length; j++) {
+        const e = theirPitch[j]!;
         if (!e.pos || e.stance !== 'standing' || distance(e.pos, p.pos) !== 1) continue;
         const { dice, chooser } = blockDiceCount(board, e, p);
         if (chooser === prep.them && dice >= 2) {
-          worst = Math.max(worst, hasSkill(p, 'Block') ? 0.55 : 1.0);
+          const v = pBlock ? 0.55 : 1.0;
+          if (v > worst) worst = v;
         }
       }
-      // If we are on defense marking the carrier, don't penalize as heavily.
       if (worst > 0 && !(c && c.side === prep.them && distance(p.pos, c.pos!) === 1)) {
         score -= w.badBase * worst;
       }
     }
-
-    // Prone penalty if we didn't stand up? (Already handled by proneShare above.)
   }
 
   return score;
 }
 
-/** How dangerous the opponent's carrier is on their next turn. */
+// Reusable scratch buffers for theirCarrierThreat BFS (zero allocations!).
+let bfsSize = 0;
+let bfsSeen = new Uint8Array(0);
+let bfsQx = new Int16Array(0);
+let bfsQy = new Int16Array(0);
+
+function ensureBfs(size: number): void {
+  if (size <= bfsSize) return;
+  bfsSize = size;
+  bfsSeen = new Uint8Array(size);
+  bfsQx = new Int16Array(size);
+  bfsQy = new Int16Array(size);
+}
+
+/** How dangerous the opponent's carrier is on their next turn (zero-allocation flat BFS). */
 function theirCarrierThreat(idx: BoardIndex, prep: EvalPrep, c: Player): number {
   if (c.stance === 'stunned' || !c.pos) return 0;
   const f = idx.f;
+  const len = f.length;
+  const wid = f.width;
+  const size = len * wid;
   const w = prep.weights;
   const budget = effMa(c) + 2 - (c.stance === 'prone' ? 3 : 0);
-  const startKey = sqKey(f, c.pos);
+
+  ensureBfs(size);
+  bfsSeen.fill(0, 0, size);
+
+  const cx = c.pos.x;
+  const cy = c.pos.y;
+  const startKey = cx * wid + cy;
   const startFactor = idx.ourTz[startKey]! > 0 ? 0.62 : 1.0;
-  const startProg = progressOf(f, c.side, c.pos);
+  const isHome = c.side === 'home';
+  const startProg = isHome ? cx : len - 1 - cx;
   let bestProg = startProg;
   let canScore = false;
 
-  const seen = new Uint8Array(f.length * f.width);
-  seen[startKey] = 1;
-  let frontier: Square[] = [c.pos];
-  for (let step = 0; step < budget && frontier.length > 0; step++) {
-    const next: Square[] = [];
-    for (const s of frontier) {
-      if (step > 0 && idx.ourTz[sqKey(f, s)]! > 0) continue; // stopped by our tackle zone
-      for (const n of neighbours(f, s)) {
-        const nk = sqKey(f, n);
-        if (seen[nk]) continue;
-        const occ = idx.occ[nk];
-        if (occ && occ.id !== c.id) continue;
-        seen[nk] = 1;
-        next.push(n);
-        const np = progressOf(f, c.side, n);
+  const endDepth = f.endZoneDepth;
+  const ourTz = idx.ourTz;
+  const occ = idx.occ;
+
+  bfsSeen[startKey] = 1;
+  bfsQx[0] = cx;
+  bfsQy[0] = cy;
+  let head = 0;
+  let tail = 1;
+
+  for (let step = 0; step < budget && head < tail; step++) {
+    const layerEnd = tail;
+    for (; head < layerEnd; head++) {
+      const sx = bfsQx[head]!;
+      const sy = bfsQy[head]!;
+      if (step > 0 && ourTz[sx * wid + sy]! > 0) continue; // stopped by our tackle zone
+      for (let d = 0; d < 8; d++) {
+        const nx = sx + DX[d]!;
+        const ny = sy + DY[d]!;
+        if (nx < 0 || nx >= len || ny < 0 || ny >= wid) continue;
+        const nk = nx * wid + ny;
+        if (bfsSeen[nk] === 1) continue;
+        const o = occ[nk];
+        if (o && o.id !== c.id) continue;
+        bfsSeen[nk] = 1;
+        bfsQx[tail] = nx;
+        bfsQy[tail] = ny;
+        tail++;
+        const np = isHome ? nx : len - 1 - nx;
         if (np > bestProg) bestProg = np;
-        if (isScoringSquare(f, c.side, n)) canScore = true;
+        if (!canScore && (isHome ? nx >= len - endDepth : nx < endDepth)) canScore = true;
       }
     }
-    frontier = next;
   }
 
   return (
@@ -377,12 +480,14 @@ function theirCarrierThreat(idx: BoardIndex, prep: EvalPrep, c: Player): number 
 function looseBallValue(idx: BoardIndex, prep: EvalPrep, ball: Square): number {
   const f = idx.f;
   const w = prep.weights;
-  const bk = sqKey(f, ball);
+  const bk = ball.x * f.width + ball.y;
   const ourBallTz = idx.ourTz[bk]!;
   const theirBallTz = idx.theirTz[bk]!;
 
   let bestThem = 0;
-  for (const e of idx.theirPitch) {
+  const theirPitch = idx.theirPitch;
+  for (let i = 0; i < theirPitch.length; i++) {
+    const e = theirPitch[i]!;
     if (!e.pos || e.stance === 'stunned') continue;
     const need = distance(e.pos, ball) + (e.stance === 'prone' ? 3 : 0);
     const ma = effMa(e);
@@ -396,7 +501,9 @@ function looseBallValue(idx: BoardIndex, prep: EvalPrep, ball: Square): number {
   }
 
   let bestUs = 0;
-  for (const p of idx.ourPitch) {
+  const ourPitch = idx.ourPitch;
+  for (let i = 0; i < ourPitch.length; i++) {
+    const p = ourPitch[i]!;
     if (!p.pos || p.stance === 'stunned') continue;
     const need = distance(p.pos, ball) + (p.stance === 'prone' ? 3 : 0);
     const ma = effMa(p);
@@ -418,34 +525,46 @@ function looseBallValue(idx: BoardIndex, prep: EvalPrep, ball: Square): number {
  * before its guards move in.
  */
 export function estimateCagePotential(board: BotView, prep: EvalPrep): number {
-  const c = board.ball.carrier ? board.players.find((p) => p.id === board.ball.carrier) : undefined;
+  const carrierId = board.ball.carrier;
+  if (!carrierId) return 0;
+  const c = board.players.find((p) => p.id === carrierId);
   if (!c?.pos || c.side !== prep.side) return 0;
   const f = board.format;
   const dir = forwardDir(prep.side);
-  const slots: Square[] = [
-    { x: c.pos.x + dir, y: c.pos.y - 1 },
-    { x: c.pos.x + dir, y: c.pos.y + 1 },
-    { x: c.pos.x - dir, y: c.pos.y - 1 },
-    { x: c.pos.x - dir, y: c.pos.y + 1 },
-  ].filter((s) => onPitch(f, s) && !board.players.some((p) => p.location === 'pitch' && p.pos && p.pos.x === s.x && p.pos.y === s.y));
+  const idx0 = indexBoardScratch(board, prep.side);
+
+  const slots: Square[] = [];
+  for (const dx of [dir, -dir]) {
+    for (const dy of [-1, 1]) {
+      const s = { x: c.pos.x + dx, y: c.pos.y + dy };
+      if (onPitch(f, s) && !occAt(idx0, s)) slots.push(s);
+    }
+  }
   if (!slots.length) return 0;
 
-  const idx0 = indexBoard(board, prep.side);
   const before = carrierBlitzDanger(board, idx0, prep, c, c.pos);
   if (before < 0.02) return 0;
 
   const moved: { p: Player; pos: Square | null }[] = [];
-  for (const s of slots) {
+  for (let si = 0; si < slots.length; si++) {
+    const s = slots[si]!;
     const sk = sqKey(f, s);
     let pick: Player | null = null;
     let bestLen = Infinity;
-    for (const p of board.players) {
+    for (let pi = 0; pi < board.players.length; pi++) {
+      const p = board.players[pi]!;
       if (p.side !== prep.side || p.location !== 'pitch' || p.activated || p.stance !== 'standing' || p.id === c.id) continue;
-      if (moved.some((m) => m.p === p)) continue;
-      const r = prep.ourSafe.get(p.id)?.get(sk);
-      if (r && r.path.length < bestLen) {
+      let used = false;
+      for (let mi = 0; mi < moved.length; mi++) {
+        if (moved[mi]!.p === p) { used = true; break; }
+      }
+      if (used) continue;
+      const lens = prep.ourSafeLen.get(p.id);
+      if (!lens) continue;
+      const rl = lens[sk]!;
+      if (rl >= 0 && rl < bestLen) {
         pick = p;
-        bestLen = r.path.length;
+        bestLen = rl;
       }
     }
     if (pick) {
@@ -454,9 +573,9 @@ export function estimateCagePotential(board: BotView, prep: EvalPrep): number {
     }
   }
   if (!moved.length) return 0;
-  const idx1 = indexBoard(board, prep.side);
+  const idx1 = indexBoardScratch(board, prep.side);
   const after = carrierBlitzDanger(board, idx1, prep, c, c.pos);
-  for (const m of moved) m.p.pos = m.pos;
+  for (let mi = 0; mi < moved.length; mi++) moved[mi]!.p.pos = moved[mi]!.pos;
 
   const go = distToEndZone(f, prep.side, c.pos);
   const prog = progressOf(f, prep.side, c.pos);
@@ -468,7 +587,9 @@ export function estimateCagePotential(board: BotView, prep: EvalPrep): number {
 /** Check if a player still has an activation available on our side. */
 export function countUnactivated(board: BotView, side: Side): number {
   let n = 0;
-  for (const p of board.players) {
+  const players = board.players;
+  for (let i = 0; i < players.length; i++) {
+    const p = players[i]!;
     if (p.side === side && p.location === 'pitch' && !p.activated && p.stance !== 'stunned') n++;
   }
   return n;

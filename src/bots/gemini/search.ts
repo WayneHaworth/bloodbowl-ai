@@ -20,13 +20,11 @@
 
 import {
   blockDiceCount,
-  blockOdds,
   catchChance,
   distance,
   effMa,
   hasSkill,
   isScoringSquare,
-  knockdownOdds,
   neighbours,
   onPitch,
   passCompletion,
@@ -40,7 +38,6 @@ import {
   type Player,
   type Square,
 } from '../../engine/index.ts';
-import { routes, type Route } from '../kit/pathfind.ts';
 import {
   canSurf,
   cloneBoard,
@@ -59,6 +56,8 @@ import {
   scoreNowValue,
   type EvalPrep,
 } from './evaluate.ts';
+import { cachedBlockOdds, cachedKnockdownOdds } from './odds_cache.ts';
+import { buildMoveGrid, fastRoutes, type FastRoute, type FastRoutes, type MoveGrid } from './pathfind.ts';
 import type { CandidatePlan } from './types.ts';
 
 export interface SearchConfig {
@@ -91,14 +90,6 @@ export interface SearchResult {
   depthReached: number;
 }
 
-const rKey = (s: Square): string => `${s.x},${s.y}`;
-
-/** Route map with team re-roll awareness (only for ball/blitz/scoring checks). */
-function getRoutes(board: BotView, p: Player, useTeamRr: boolean): Map<string, Route> {
-  if (!p.pos || p.stance === 'stunned') return new Map();
-  return routes(board, p, { teamRerolls: useTeamRr ? 1 : 0 });
-}
-
 /** Check if an activation is legally startable on the engine's legal list. */
 function isLegalStart(legal: readonly { type: string; playerId?: string; kind?: string; target?: string }[], p: CandidatePlan): boolean {
   return legal.some(
@@ -113,7 +104,7 @@ function isLegalStart(legal: readonly { type: string; playerId?: string; kind?: 
 
 /** Expected *additional* value of KO/CAS beyond the prone penalty already in evaluateBoard. */
 function kdBonus(attacker: Player, victim: Player): number {
-  const ko = knockdownOdds(victim, hasSkill(attacker, 'MightyBlow'));
+  const ko = cachedKnockdownOdds(victim, hasSkill(attacker, 'MightyBlow'));
   const pv = playerValue(victim);
   return pv * (ko.ko * 9 + ko.cas * 14);
 }
@@ -181,7 +172,7 @@ function imaginePlan(
     const useRr =
       b.teams[side].rerollsLeft + b.teams[side].driveRerolls > 0 &&
       (plan.targetId === b.ball.carrier || prep.turnsLeft === 1 || (surf && !hasSkill(me, 'Block')));
-    const odds = blockOdds(b, me, target, useRr);
+    const odds = cachedBlockOdds(b, me, target, useRr);
     const isCarrierTgt = b.ball.carrier === target.id;
     const isCarrierAtk = b.ball.carrier === me.id;
 
@@ -384,9 +375,12 @@ function generateCandidates(
   prep: EvalPrep,
   cfg: SearchConfig,
   legalStart?: readonly { type: string; playerId?: string; kind?: string; target?: string }[],
+  precomputedSafe?: Map<string, FastRoutes>,
+  precomputedGrid?: MoveGrid,
 ): CandidatePlan[] {
   const side = prep.side;
   const f = board.format;
+  const wid = f.width;
   const team = board.teams[side];
   const idx = indexBoard(board, side);
   const free = idx.ourPitch.filter((p) => !p.activated && p.pos && p.stance !== 'stunned');
@@ -409,14 +403,14 @@ function generateCandidates(
     out.push(c);
   };
 
-  // Precompute safe/full routes for free standing players (cached per call).
-  // Only count a team reroll on high-leverage routes (scoring, carrier blitz, pickup, last turn).
-  const safeRoutes = new Map<string, Map<string, Route>>();
-  const fullRoutes = new Map<string, Map<string, Route>>();
-  const rrForMove = team.rerollsLeft + team.driveRerolls > 0 && prep.turnsLeft === 1;
+  // Build ONE MoveGrid per board and share it across all players!
+  const grid = precomputedGrid ?? buildMoveGrid(board, side);
+  const safeRoutes = new Map<string, FastRoutes>();
+  const fullRoutes = new Map<string, FastRoutes>();
+  const hasTeamRr = team.rerollsLeft + team.driveRerolls > 0;
+  const rrForMove = hasTeamRr && prep.turnsLeft === 1;
   for (const p of free) {
     if (p.stance === 'prone') {
-      // Standing up is always a safe candidate!
       add({
         why: 'stand up',
         playerId: p.id,
@@ -429,9 +423,12 @@ function generateCandidates(
       });
       continue;
     }
-    const sr = getRoutes(board, p, false);
+    const sr = precomputedSafe?.get(p.id) ?? fastRoutes(board, p, { teamRerolls: 0 }, grid);
     safeRoutes.set(p.id, sr);
-    fullRoutes.set(p.id, rrForMove || p.id === carrier?.id ? getRoutes(board, p, team.rerollsLeft + team.driveRerolls > 0) : sr);
+    fullRoutes.set(
+      p.id,
+      rrForMove || p.id === carrier?.id ? fastRoutes(board, p, { teamRerolls: hasTeamRr ? 1 : 0 }, grid) : sr,
+    );
   }
 
   // Build desired positioning spots.
@@ -505,10 +502,13 @@ function generateCandidates(
 
     if (isCarrier) {
       // Carrier: prioritize scoring squares (even at lower chance), safe forward squares, center lane over sidelines!
-      const cands = [...fr.values()].filter((r) => {
+      const cands: FastRoute[] = [];
+      for (let i = 0; i < fr.list.length; i++) {
+        const r = fr.list[i]!;
+        if (r.len === 0) continue;
         const minC = isScoringSquare(f, side, r.square) ? 0.35 : cfg.minMoveChance;
-        return r.chance >= minC && r.path.length > 0;
-      });
+        if (r.chance >= minC) cands.push(r);
+      }
       cands.sort((a, b) => {
         const aScore = isScoringSquare(f, side, a.square) ? 1 : 0;
         const bScore = isScoringSquare(f, side, b.square) ? 1 : 0;
@@ -519,16 +519,23 @@ function generateCandidates(
         const bSide = isOnSideline(f, b.square) ? -3 : 0;
         return (bProg + bSide) - (aProg + aSide) || b.chance - a.chance;
       });
-      const picked: Route[] = [];
-      for (const r of cands) {
+      const picked: FastRoute[] = [];
+      for (let i = 0; i < cands.length; i++) {
+        const r = cands[i]!;
         if (picked.length >= 8) break;
         if (isScoringSquare(f, side, r.square)) {
           picked.push(r);
           continue;
         }
-        if (!picked.some((q) => Math.abs(q.square.x - r.square.x) <= 1 && Math.abs(q.square.y - r.square.y) <= 1 && q.chance >= r.chance)) {
-          picked.push(r);
+        let dup = false;
+        for (let j = 0; j < picked.length; j++) {
+          const q = picked[j]!;
+          if (Math.abs(q.square.x - r.square.x) <= 1 && Math.abs(q.square.y - r.square.y) <= 1 && q.chance >= r.chance) {
+            dup = true;
+            break;
+          }
         }
+        if (!dup) picked.push(r);
       }
       for (const r of picked) {
         add({
@@ -544,15 +551,15 @@ function generateCandidates(
       }
     } else {
       // Non-carrier positioning moves.
-      const ranked: { r: Route; why: string; score: number }[] = [];
+      const ranked: { r: FastRoute; why: string; score: number }[] = [];
       for (const sp of spots) {
-        const r = sr.get(rKey(sp.s));
-        if (!r || r.chance < 0.65 || r.path.length === 0) continue;
+        const r = sr.byKey[sp.s.x * wid + sp.s.y];
+        if (!r || r.chance < 0.65 || r.len === 0) continue;
         // Avoid accidentally walking over a loose ball when positioning.
         if (looseBall && r.path.some((q) => sameSquare(q, looseBall))) continue;
         // Penalize sideline exposure next to enemies.
         const sidePen = isOnSideline(f, sp.s) && enemies.some((e) => e.pos && distance(e.pos, sp.s) <= 2) ? 4 : 0;
-        ranked.push({ r, why: sp.why, score: sp.prio + r.chance * 4 - r.path.length * 0.2 - sidePen });
+        ranked.push({ r, why: sp.why, score: sp.prio + r.chance * 4 - r.len * 0.2 - sidePen });
       }
       ranked.sort((a, b) => b.score - a.score);
       for (const item of ranked.slice(0, 4)) {
@@ -607,12 +614,12 @@ function generateCandidates(
       for (const e of blitzTargets) {
         if (!e.pos) continue;
         const pPos: Square = p.pos;
-        let bestR: Route | null =
-          distance(pPos, e.pos) === 1 ? { square: pPos, path: [], chance: 1, dodges: 0, rushes: 0 } : null;
+        let bestR: FastRoute | null =
+          distance(pPos, e.pos) === 1 ? { square: pPos, len: 0, path: [], chance: 1, dodges: 0, rushes: 0 } : null;
         let bestScore = bestR ? 10 + (canSurf(board, pPos, e.pos) ? 15 : 0) : -Infinity;
         for (const n of neighbours(f, e.pos)) {
-          const r = fr.get(rKey(n));
-          if (!r || r.path.length > effMa(p) + 1 || r.chance < cfg.minMoveChance) continue;
+          const r = fr.byKey[n.x * wid + n.y];
+          if (!r || r.len > effMa(p) + 1 || r.chance < cfg.minMoveChance) continue;
           const surfBonus = canSurf(board, n, e.pos) ? 10 : 0;
           // Evaluate actual block dice from this square (prefers squares with assists!).
           p.pos = n;
@@ -644,10 +651,11 @@ function generateCandidates(
 
   // --- PICKUP / SECURE ---
   if (looseBall) {
+    const lbk = looseBall.x * wid + looseBall.y;
     for (const p of free) {
       if (p.stance !== 'standing' || !p.pos) continue;
       const fr = fullRoutes.get(p.id)!;
-      const r = sameSquare(p.pos, looseBall) ? null : fr.get(rKey(looseBall));
+      const r = sameSquare(p.pos, looseBall) ? null : fr.byKey[lbk];
       if (!r || r.chance < 0.3) continue;
       const useSecure = !team.secureUsed && r.dodges === 0 && r.rushes <= 1;
       add({
@@ -670,14 +678,14 @@ function generateCandidates(
     for (const mate of idx.ourPitch) {
       if (mate.id === carrier.id || !mate.pos || mate.stance !== 'standing') continue;
       if (!team.handoffUsed && fr) {
-        let reach: Route | null =
+        let reach: FastRoute | null =
           distance(carrier.pos, mate.pos) === 1
-            ? { square: carrier.pos, path: [], chance: 1, dodges: 0, rushes: 0 }
+            ? { square: carrier.pos, len: 0, path: [], chance: 1, dodges: 0, rushes: 0 }
             : null;
         if (!reach) {
           for (const n of neighbours(f, mate.pos)) {
             if (occAt(idx, n)) continue;
-            const r = fr.get(rKey(n));
+            const r = fr.byKey[n.x * wid + n.y];
             if (r && r.chance >= cfg.minMoveChance && (!reach || r.chance > reach.chance)) reach = r;
           }
         }
@@ -735,9 +743,11 @@ export function searchTurn(
   prep: EvalPrep,
   legal: readonly { type: string; playerId?: string; kind?: string; target?: string }[],
   cfg: SearchConfig = DEFAULT_SEARCH_CONFIG,
+  precomputedSafe?: Map<string, FastRoutes>,
+  precomputedGrid?: MoveGrid,
 ): SearchResult | null {
   const stopScore = evaluateBoard(view, prep);
-  const rootCands = generateCandidates(view, prep, cfg, legal);
+  const rootCands = generateCandidates(view, prep, cfg, legal, precomputedSafe, precomputedGrid);
   if (!rootCands.length) return null;
 
   // Score all root candidates at depth 1 (with turnover opportunity cost!).

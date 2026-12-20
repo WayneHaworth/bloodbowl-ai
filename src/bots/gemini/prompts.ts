@@ -9,12 +9,10 @@
 // - touchback: gives to best carrier / places ball safely on defense.
 
 import {
-  blockOdds,
   blockOutcome,
   distance,
   hasSkill,
   isScoringSquare,
-  knockdownOdds,
   onPitch,
   player,
   pushSquares,
@@ -25,6 +23,7 @@ import {
   type RerollSource,
   type Square,
 } from '../../engine/index.ts';
+import { cachedBlockOdds, cachedKnockdownOdds } from './odds_cache.ts';
 import { cloneBoard, isOnSideline, playerValue, progressOf } from './board.ts';
 import { dynamicRerollValue, evaluateBoard, prepareEval, scoreNowValue, type EvalPrep } from './evaluate.ts';
 import type { EvalWeights } from './types.ts';
@@ -41,7 +40,7 @@ function pickFreeReroll(options: RerollSource[]): RerollSource | null {
  */
 function injuryEv(attacker: Player, victim: Player): number {
   const mb = hasSkill(attacker, 'MightyBlow');
-  const ko = knockdownOdds(victim, mb);
+  const ko = cachedKnockdownOdds(victim, mb);
   const pv = playerValue(victim);
   return pv * (ko.ko * 9 + ko.cas * 14);
 }
@@ -144,7 +143,7 @@ export function solvePrompt(view: BotView, legal: readonly Action[], weights: Ev
         return legal.find((a) => a.type === 'reroll' && a.source === 'none') ?? legal[0]!;
       }
 
-      const odds = blockOdds(view, atk, def, false);
+      const odds = cachedBlockOdds(view, atk, def, false);
       const isCarrierBlitz = view.ball.carrier === def.id;
       const isLastTurn = prep.turnsLeft === 1;
 
