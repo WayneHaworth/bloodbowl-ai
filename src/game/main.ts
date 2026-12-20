@@ -122,15 +122,16 @@ const canvas3d = $<HTMLCanvasElement>('table');
 type Table = Awaited<ReturnType<typeof import('./tabletop/table.ts').createTable>>;
 let table: Table | undefined;
 const teamOptions = Object.keys(TEAM_LISTS).map((k) => `<option value="${k}">${TEAM_LISTS[k]!.name}</option>`).join('');
-const botOptions = Object.keys(BOTS).map((k) => `<option>${k}</option>`).join('');
+// Historical opponents remain available by name in the command-line tools.
+const retired = new Set(['random', 'greedy', 'intent']);
+const botOptions = Object.keys(BOTS).filter((k) => !retired.has(k)).map((k) => `<option>${k}</option>`).join('');
 $<HTMLSelectElement>('humanTeam').innerHTML = teamOptions;
 $<HTMLSelectElement>('homeTeam').innerHTML = teamOptions;
 $<HTMLSelectElement>('awayTeam').innerHTML = teamOptions;
 $<HTMLSelectElement>('awayTeam').value = 'orc';
 for (const id of ['opponent', 'homeBot', 'awayBot']) {
   $<HTMLSelectElement>(id).innerHTML = botOptions;
-  // The strongest bot by default, except as the Watch mode benchmark.
-  $<HTMLSelectElement>(id).value = id === 'awayBot' ? 'intent' : 'planner';
+  $<HTMLSelectElement>(id).value = id === 'awayBot' ? 'kip' : 'planner';
 }
 
 // ---------------------------------------------------------------------------

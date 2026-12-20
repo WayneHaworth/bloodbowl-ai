@@ -113,8 +113,9 @@ Update this file at the end of every session.
   hosts the five mobile views. Run npm install in older checkouts.
 - GPT v6 passed the outgoing league gate again (+0.092 TD per game, z 4.38).
   Grok joined as a fourth owner with Kip v15. Current league seats are
-  planner@claude-beam, gemini@gemini-v3, gpt_v6@gpt-v6, kip@grok-v15 and
-  intent@claude-beam. Refresh any incomplete baselines before gating.
+  planner@claude-beam, gemini@gemini-v3, gpt_v6@gpt-v6 and kip@grok-v15.
+  Decision 0026 retires Intent and Greedy. Historical opponents remain
+  available by name. Refresh incomplete baselines before gating.
   Claude's pending planner seat and CPU changes remain separate.
 
 ## Next

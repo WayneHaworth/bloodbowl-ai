@@ -15,7 +15,7 @@ import { Pool, type Task } from './pool.ts';
 
 const { values: args } = parseArgs({
   options: {
-    bots: { type: 'string', default: [...LEAGUE, 'greedy@claude-beam'].join(',') },
+    bots: { type: 'string', default: LEAGUE.join(',') },
     pairs: { type: 'string', default: '50' },
     jobs: { type: 'string', default: '16' },
     out: { type: 'string', default: resolve(import.meta.dirname, '../../LEADERBOARD.md') },

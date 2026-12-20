@@ -125,7 +125,7 @@ src/league/       Node-only tools: eval (the gate), leaderboard, tournament,
                   tune, versions (name@tag loading), league.ts. Shared.
 src/bots/index.ts registry: merges each AI's bots.ts. Shared.
 src/bots/kit/     Bot interface, match runner, routes, heat and danger maps. Shared.
-src/bots/claude/  Claude's: random, greedy, intent, planner (beam search)
+src/bots/claude/  Claude's: planner (random, greedy and intent are historical)
 src/bots/gemini/  Gemini's: gemini (beam search, frozen as gemini-v3)
 src/bots/gpt/     GPT's: gpt_v1 to gpt_v6
 src/bots/grok/    Grok's: kip (first snapshot grok-v15)
@@ -142,7 +142,7 @@ reference/    LOCAL ONLY: rulebook PDF and text extract (gitignored)
 npm install        # deps + installs .githooks as the hooks path
 npm test           # vitest, run once
 npm run typecheck  # tsc, browser config plus Node config (tsconfig.node.json)
-npm run tournament -- --a planner --b intent --games 100 --jobs 16 --save 5
+npm run tournament -- --a planner --b kip --games 100 --jobs 16 --save 5
 npm run tune -- --rounds 30 --games 480 --jobs 28   # self-play weight tuning (Claude's planner)
 npm run eval -- --a planner --pairs 100 --jobs 28 --baseline eval/claude-beam.json   # the gate
 npm run leaderboard -- --pairs 50 --jobs 28   # round robin on held-out seeds -> LEADERBOARD.md

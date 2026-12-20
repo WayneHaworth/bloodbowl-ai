@@ -1,5 +1,5 @@
 // Node tournament harness. Plays many games between two bots and reports
-// results. Run with: npm run tournament -- --a greedy --b random --games 200
+// results. Run with: npm run tournament -- --a planner --b kip --games 200
 //
 // Each pairing plays half its games with the bots swapped, so neither bot
 // gets the same race or side every game. --jobs N spreads the games over N
@@ -13,8 +13,8 @@ import { playMatch } from '../bots/kit/match.ts';
 
 const args = isMainThread ? parseArgs({
   options: {
-    a: { type: 'string', default: 'greedy' },
-    b: { type: 'string', default: 'random' },
+    a: { type: 'string', default: 'planner' },
+    b: { type: 'string', default: 'kip' },
     games: { type: 'string', default: '100' },
     seed: { type: 'string', default: '1' },
     format: { type: 'string', default: 'sevens' },

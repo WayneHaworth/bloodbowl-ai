@@ -339,3 +339,7 @@ Future GPT gates need a baseline covering the expanded league.
 Potential next experiment: identify the best hit, then test a safe setup
 move that preserves it. Check the cost of activating the helper across
 push, stand-off and knockdown outcomes. Do not adopt without a full gate.
+
+Decision 0026 retires historical Claude opponents from routine matches.
+Use the four frozen seats for the next GPT gate. Keep the old opponent
+list explicit when reproducing a previous promotion.
