@@ -7,8 +7,9 @@ import { Pitch } from '../routes.ts';
 
 export const gptV4: BotFactory = () => coach('gpt_v4', false);
 export const gptV5: BotFactory = () => coach('gpt_v5', true);
+export const gptV6: BotFactory = () => coach('gpt_v6', true, true);
 
-function coach(name: string, support: boolean): Bot {
+function coach(name: string, support: boolean, combinations = false): Bot {
   let pitch: Pitch | undefined;
   let pick: Plan | undefined;
   let afterHit = false;
@@ -16,6 +17,17 @@ function coach(name: string, support: boolean): Bot {
     name,
     explain: () => pick?.why ?? 'Set up for the drive',
     decide(v, legal) {
+      if (v.prompt && pick?.push && v.active === v.prompt.side) {
+        const { id, square } = pick.push;
+        if (v.prompt.kind === 'push' && v.prompt.playerId === id) {
+          const shove = legal.find((a) => a.type === 'push' && sameSquare(a.square, square));
+          if (shove) return shove;
+        }
+        if (v.prompt.kind === 'followUp') {
+          const hold = legal.find((a) => a.type === 'followUp' && !a.follow);
+          if (hold) return hold;
+        }
+      }
       if (v.prompt) return respond(v, legal, !!pick?.priority);
       if (v.phase === 'setup') {
         pick = undefined;
@@ -24,7 +36,7 @@ function coach(name: string, support: boolean): Bot {
       if (v.phase === 'kickoff') return kick(v, legal);
       if (!v.activation) {
         afterHit = false;
-        pick = plan(v, legal, (pitch ??= new Pitch(v.format)), support);
+        pick = plan(v, legal, (pitch ??= new Pitch(v.format)), support, combinations);
         return pick.start;
       }
       const end = legal.find((a) => a.type === 'endActivation') ?? legal[0]!;

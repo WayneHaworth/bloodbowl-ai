@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10171c">
+  <title>Sevens / Touch Lab</title>
+  <link rel="stylesheet" href="./phone.css">
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand"><svg viewBox="0 0 36 32" width="32" aria-hidden="true"><path d="M7 2H36L16 30H5L22 9H4ZM0 13H15L11 18H0Z" fill="currentColor"/></svg> SEVENS</div>
+    <div class="score"><b id="score">0 : 0</b><span id="turn"></span></div>
+    <button id="reset" aria-label="Restart practice"></button><button id="info" aria-label="How to play and design notes">?</button>
+  </header>
+  <article>
+    <section id="stage"></section>
+    <div id="readout" aria-live="polite"></div>
+    <div id="control"></div>
+    <div id="actions"><button id="undo">Undo</button><button id="go"></button></div>
+  </article>
+  <nav aria-label="Switch experiment"></nav>
+</main>
+<dialog id="infoPanel" aria-labelledby="about">
+  <form method="dialog"><h2 id="about">Touch Lab</h2><button aria-label="Close">×</button></form>
+  <p>One last run. Take the human catcher past three orcs to the striped line. Try each control at the bottom on the same six-step drill.</p>
+  <p id="help"></p>
+  <p>Every percentage covers the highlighted path, including the catcher's Dodge retry. No team re-rolls. Undo changes a plan. Running it rolls real game dice. Restart gives you a fresh practice attempt.</p>
+  <label><input type="checkbox" id="buzz" checked> Vibrate on supported devices</label>
+  <details><summary>10 familiar designs we skipped</summary>
+  <ol>
+    <li>Shrink the desktop UI to phone width.</li>
+    <li>Scroll between the field and the decision.</li>
+    <li>Pinch and pan to reach a square.</li>
+    <li>Tap a pawn, then tap a destination.</li>
+    <li>Drag the miniature directly onto its square.</li>
+    <li>Long press to open a radial menu.</li>
+    <li>Pick actions from a fixed toolbar of abilities.</li>
+    <li>Steer with a virtual joystick.</li>
+    <li>Step through a wizard of action sheets.</li>
+    <li>Confirm every move in a pop-up.</li>
+  </ol></details>
+  <small>Experimental controls for a single drill. Unofficial, non-commercial fan project. No game data leaves this page.</small>
+</dialog>
+<script type="module" src="./lab.ts"></script>
+</body>
+</html>

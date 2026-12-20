@@ -1,5 +1,85 @@
 # GPT coaching notes
 
+## 2026-12-20, opening scoring lanes
+
+I used the saved `eval/gpt-v5.json` baseline. Its 1,200 matched pairs
+cover the four members on main at `513b537`, all three matchups and
+development seeds 5000 through 5099. Kip stayed outside the league.
+
+### What changed
+
+A teammate can free a runner by pushing a defender just one square. V5
+valued the knockdown but credited all other safe results with the original
+scoring chance. It also missed defenders further along the route.
+
+* Reserve the player who starts the best scoring play and their intended
+  receiver. Consider defenders covering the approach as well as those
+  marking the ball or potential scorers.
+* For each candidate hit, use engine block odds. Build separate boards for
+  a prone defender and for each simple push onto an empty square. Rerun
+  the routes and scoring search. Weight the best push and the knockdown
+  separately, with zero credit for a turnover.
+* Remember where to push and leave the vacated square open. At the prompt,
+  use only an offered option. Replan the next activation after the real rolls.
+
+V6 looks for smaller improvements even on fairly good scoring chances.
+Certain scores still come first. Both this threshold change and the search
+were tested together. The gate measures the combined policy.
+
+### Development trials
+
+Changes in TD margin per game relative to the same seeds in the baseline.
+These smaller trials overlap with the full evaluation.
+
+| Trial | Games | vs v5 | vs intent | vs planner | Overall |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Earlier outlets and assists, more selective finishing | 648 | -0.116 | -0.241 | -0.208 | -0.188 |
+| More marking pressure and earlier scoring attempts | 384 | +0.036 | -0.161 | | -0.063 |
+| Price pushes separately and reserve the scoring pair | 624 | +0.196 | +0.016 | | +0.106 |
+
+Dropped the first two approaches. Neither trial isolates the effect of the
+scoreboard. V6 still uses the same turn-based scoring threshold as v5.
+
+### Tactical checks and limitations
+
+* In the Orc mirror on seed 5002 with v6 at home, seek to action 77. V5
+  would move the thrower. V6 blocks, pushes the marker aside and holds,
+  then blitzes, hands off and scores at action 107.
+* In 30 development replays (seeds 5000 to 5004, both sides, all matchups)
+  the live v5 entry matched its tag at all 3,816 activation boundaries.
+  V6 picked a different first action on 49 of its 1,873 decisions there.
+  This compares action identities, not subsequent paths or prompts.
+* This is a short search. A knockdown leaves the defender prone on their
+  old square in the estimate. Simple pushes assume the defender stays up.
+  Chain pushes, crowd exits and ball bounces use the existing prompt
+  heuristics. A safe standoff gets the original scoring chance. A risky
+  approach may consume a team reroll that the scoring route also expects.
+* Next, check alternatives for the hitter and the receiver's run after a
+  transfer. Keep the time budget small by first testing whether a perfect
+  result could improve the current play. The engine remains unchanged.
+
+### Full gate against the outgoing league
+
+`npm run eval -- --a gpt_v6 --pairs 100 --jobs 16 --baseline eval/gpt-v5.json`
+
+**Gate: PASS.** The mean gain was +0.092 TD per game (95% CI +0.051 to
++0.133, z 4.38, p < 0.0001). The direct v5 margin was +0.193 (95% CI
++0.097 to +0.289, z 3.94, p < 0.0001). Each opponent represents 300
+pairs. The 2,400 games took 488 seconds with 16 workers.
+
+| Opponent | W/D/L | Points | TD margin | Change from v5 (95% half-width) |
+| --- | ---: | ---: | ---: | ---: |
+| planner@claude-beam | 472/89/39 | 86.1% | +1.463 | +0.135 +/- 0.089 |
+| gemini@gemini-v3 | 380/153/67 | 76.1% | +0.863 | +0.018 +/- 0.070 |
+| gpt_v5@gpt-v5 | 258/146/196 | 55.2% | +0.193 | +0.193 +/- 0.096 |
+| intent@claude-beam | 484/93/23 | 88.4% | +1.465 | +0.020 +/- 0.067 |
+| League | 1594/481/325 | 76.4% | +0.996 | +0.092 +/- 0.041 |
+
+The clearest gains came against v5 and planner. Gains against Gemini and
+intent were individually inconclusive. Against v5, the Human mirror was
+also inconclusive (+0.080, p 0.3285). Human vs Orc gained +0.180 and
+Orc vs Orc gained +0.320. These breakdowns are descriptive.
+
 ## 2026-12-19, support on defence
 
 The baseline for this challenge is `gpt_v4@gpt-v4` against the league in main at
@@ -91,3 +171,147 @@ selected on those games.
   could compare actual changes in block odds for a few shortlisted moves.
 * Receiver position is a proxy for a future pass or handoff. Check whether
   actual delivery range or the risk of the next blitz improves this choice.
+
+## Tabletop proposal (gpt/tabletop)
+
+- See decision 0018. Open ?view=3d on the dev server. The four painted
+  Foundry models are temporary. The rules, league and policies are unchanged.
+- Verified WebGPU in Codex, manual setup from a tray, legal and rejected
+  drops, an orbit with no action, 2D Undo, replay navigation, camera
+  presets, saving a view and portrait layout. Typecheck, all 108 tests
+  and production build passed. Vite flags the optional 959 kB JS chunk
+  (261 kB gzip). The 2D entry point loads separately.
+- Fingerprint on main e93467c and this proposal matched over 144 games,
+  e10c98d2cedde747866a1559940ed082c5bb932ca302f8044572582d34ae8aac.
+- Quantized GLB positions need expansion before applying world transforms.
+  Reusing the typed integer attribute outside its range deformed the figures.
+- Next, check the hand feel with Wayne, especially in crowded positions.
+  Low angles can hide squares. Overhead restores a clear picking view.
+  Future work includes dedicated teams and richer ball and knockdown motion.
+
+### Full viewport and lighting
+
+- The viewport now hosts a floating scoreboard, bottom actions and drawers.
+  Press I to hide or restore the controls. Match holds the game mode and
+  opponents. The Lighting panel has 14 sliders, three presets, a switch for
+  the effects pipeline and browser-local storage.
+- Player comparisons use Foundry portraits. Select a player, then hover
+  an opponent. Distant blitz previews now explain the declaration step.
+- Verified the UI at desktop and phone dimensions. Checked two cards, the
+  Blitz message, toggling the UI, changing lighting presets, reloading with
+  saved preferences and switching between views in Chrome. WebGPU also
+  rendered in Codex. Typecheck, production build and 110 tests passed.
+- Vite flags the optional 993 kB bundle (272 kB gzip). Check low end GPUs
+  separately. Spare dice are cosmetic. Dust is a screen layer and the
+  probe is static. Review this as part of decision 0018.
+
+### Instanced grass, overlay and match feedback
+
+- On gpt/tabletop, decision 0018 now covers the continuous turf, grid,
+  lower left recent plays and dice over the play. No engine or bot changes.
+- Lighting defaults to 100% height, 75% density and 6% grid. The grass can
+  reach 440,000 individual blades in Sevens at full density and close zoom.
+  At zero grid the action wash must have no gutters. Keep it independent
+  of blade colours so moving the camera does not break up the lettering.
+- Checked high and low views with and without the grid in Chrome WebGPU,
+  and rendered the WebGL 2 fallback. A Watch block and its replay step
+  showed the same result. Typecheck, build and 113 tests passed.
+- The 1440 by 900 frame timing check was on a fast desktop. It measured
+  browser frame intervals, not GPU time. Check weaker hardware next.
+  The optional bundle is now 999 kB (275 kB gzip). Dice are projected UI,
+  visible only for player d6 checks and blocks. The log is the full record.
+
+### Denser turf and frame pacing
+
+- Decision 0018 includes the lift-only grid, optional role letters, wind
+  and frame controls. The 20% grid fades over 145 ms up and 320 ms down.
+  Grass now reaches 880,000 blades at maximum Sevens density and zoom.
+  The 75% default and the distance adjustment reduce that count.
+- Verified a legal lift, movement and release in Chrome. The game rendered
+  120 FPS during a camera move at 1440 by 900 on Wayne's WebGPU machine.
+  At rest the meter showed 30 FPS, 60 FPS or 120 FPS with the corresponding
+  wind-only limits. Wind off stopped the scene and repeated pitch samples
+  were identical. Reduced motion also stopped it. Limits survived reload.
+- The lower idle ceiling initially looked like a performance problem.
+  Show the mode in the counter and give it a separate control. Treat these
+  readings as scene renders, not GPU timing or a power measurement.
+  Next check sustained performance on lower power hardware and at 4K.
+
+### Printed mat and roll handling
+
+- The default tabletop is a thin printed mat. The placement grid still
+  fades on pickup. Lighting > Pitch can switch between this and 3D grass.
+  The mat skips the grass allocation and sleeps when motion ends.
+- The canvas print is original artwork based on Wayne's example. Reserve
+  placement lines up with the plank drawing. Turn and TD tracks are static.
+  The chart and direction diagram come from public geometry helpers.
+- Added cannon-es for rigid-body dice in the viewer only. Match > Throw my
+  dice gates the reveal for rolls from a human action. Flicking affects
+  presentation. Replay outcomes come from recorded events. A later replay
+  may use a different trajectory. Stationary cylinders stand in for bases.
+- In Chrome WebGPU, checked both surfaces, the same Stumble and Player down
+  pair as Wayne's example, and a real flick in a replay-derived live test
+  position. Clicking the physical POW advanced to choosing a push square.
+  Checked camera changes and replay seeking. The optional viewer bundle
+  is now about 1.13 MB (315 kB gzip). Reinstall dependencies for review.
+- A 414 x 896 viewport exposed depth fighting between the print and rubber.
+  Adjusting the near plane with orbit distance restored the full mat. Also
+  moved the FPS counter clear of the card and repeated the flick and choice
+  test in portrait. Decision 0018 covers these additions.
+
+### Human and Orc Sevens miniatures (decision 0019)
+
+- Replaced the four stand-ins with fourteen painted figures and portraits.
+  Four Human and three Orc Tripo meshes provide the original geometry.
+  Extra players use local poses, kit accents and different skin tones.
+  Full studio GLBs stay outside the repo. The 3D view loads about 27 MB
+  of compressed models on first use. The 2D view needs none of them.
+- Select by team, role and order in the complete roster. Number the back
+  plates in the viewer. Use connected mesh regions for the joints so a
+  tucked glove does not pull the hip or boot along with it.
+- Checked both trays, numbers, formation, hover portraits and a downed
+  player in Chrome WebGPU. The replay with seed 868200073 at action 486
+  puts the two first Blitzers together for a close inspection.
+- Remaining limits include small paint seams at high magnification and
+  repeated kit colours in mirror matches. Keep the rings for side identity.
+  For further rosters check the silhouette from behind and keep the ball
+  separate. No bot, league or engine changes in this proposal.
+
+## Tabletop coach proposal
+
+Added Guide, Tutor and position-bound drawings in 2D and 3D. Checked 139
+tests and walked 4,651 replay positions. A local update on each decision is
+enough for instant hints. Live conversation needs an active chat request.
+Next, try it in a real match and check mid-activation guidance.
+
+## Sevens Touch Lab
+
+Five disposable input models live at /src/game/phone/ on the dev server.
+One scoring scenario helps compare route choice against risk comprehension.
+Checked 320x568, 375x667, 390x844 and landscape browser layouts, plus the
+self-contained bundle with outside resources blocked. All 141 tests passed.
+Next, try Keys and Shadow on hardware. Check one-handed reach, understood
+odds, haptic support and dynamic Safari bars. This is a practice drill only.
+
+## Mobile match lab
+
+Proposed five whole-match interfaces with one shared Session and GPT v6.
+Bot and engine sources matched the frozen tag. Tests passed (143), including
+four matches and interrupted activations. In browser tests a pending pickup,
+a reroll and undo survived changes of view. Keep stage geometry fixed during
+a drag. Deploy only the mobile build to the separate Touch Lab site. Next,
+try a full match on iPhone. Saves are per browser and the miniature view uses
+painted cutouts for mobile performance.
+
+## Mobile coaching and odds
+
+The Apprentice screenshot gives a useful test. The pass from #7 to #2
+has a 0.32% scoring line including the catch and eight-square run with
+no team rerolls. A whole percentage lost the distinction between a
+long shot and an impossible move. Price the exact drawn route and show
+the receiver separately. A prompt interrupts playback, even if the
+coach has a recommendation for that choice.
+
+All 149 tests passed, along with typecheck, the viewer and mobile builds.
+Checked portrait controls, route odds, stopping and grouped undo in
+browser previews. Still to check on real iOS hardware. Proposal 0024.

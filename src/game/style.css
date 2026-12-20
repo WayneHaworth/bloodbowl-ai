@@ -195,6 +195,7 @@ canvas { display: block; border-radius: 4px; touch-action: manipulation; box-sha
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
 }
 .card[hidden] { display: none; }
+.lineup, .profile { display: flex; flex-direction: column; gap: 8px; }
 .card[data-at='right'] { right: 10px; border-right: 2px solid var(--home); }
 .card[data-at='left'] { left: 10px; border-left: 2px solid var(--home); }
 .card[data-side='away'][data-at='right'] { border-right-color: var(--away); }
@@ -274,3 +275,10 @@ footer { margin-top: 20px; font-size: 0.74rem; color: #7d8287; }
   .log { max-height: 220px; }
   .card { position: static; width: auto; margin-top: 8px; line-height: 1.35; }
 }
+
+canvas[hidden] { display: none; }
+#table { touch-action: none; cursor: grab; }
+#table:active { cursor: grabbing; }
+.table-tools, #cameraTools:not([hidden]) { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.table-tools [aria-pressed="true"] { color: #ffcd78; border-color: #98723c; background: #382f24; }
+#tableStatus { color: var(--muted); font-size: .76rem; margin-left: 4px; }

@@ -1,0 +1,67 @@
+#coachBtn { display: inline-flex; gap: 6px; align-items: center; color: var(--amber); }
+#coachBtn[aria-expanded=true] { background: #523d23; border-color: #8b6a3b; }
+#dugoutCoach {
+  padding: 12px 14px;
+  color: #f4eee3;
+  border: 1px solid #e9bb753d;
+  border-radius: 8px;
+  background: #181d21f5;
+  box-shadow: 0 6px 28px #110d0738;
+  font-size: .82rem;
+  line-height: 1.4;
+}
+#dugoutCoach [hidden], .clean-table #dugoutCoach, body:has(#pitch-roll.rolling) #dugoutCoach { display: none; }
+#dugoutCoach :is(header,.modes,.pens,.edits) { display: flex; gap: 5px; align-items: center; }
+#dugoutCoach header { gap: 10px; }
+#dugoutCoach strong { font: bold 1.07rem Georgia, serif; }
+#dugoutCoach #pulse { display: flex; align-items: center; gap: 5px; color: #cec7b9; }
+#pulse:before { content: ''; background: #88d7ab; width: 6px; height: 6px; border-radius: 50%; }
+#dugoutCoach button { font-size: .76rem; padding: 5px 9px; min-height: 30px; }
+#dugoutCoach #foldCoach { margin-left: auto; }
+#dugoutCoach.folded > :not(header) { display: none; }
+#dugoutCoach.folded { padding-block: 4px; }
+#dugoutCoach #foldCoach, #dugoutCoach #closeCoach { background: none; border: 0; color: var(--muted); font-size: 1.3rem; padding: 0 4px; }
+#dugoutCoach .modes { margin: 7px 0 12px; }
+#dugoutCoach .modes button { flex: 1; }
+#dugoutCoach [aria-pressed=true] { color: #ffda96; border-color: #b78442; background: #47351e; }
+#dugoutCoach h3 { margin: 0 0 4px; color: #ffcf85; font-size: .93rem; }
+#dugoutCoach p { color: #dad9d3; margin: 0 0 10px; }
+#dugoutCoach .pens { flex-wrap: wrap; }
+#dugoutCoach .pens button { flex: 1; padding: 4px; }
+#dugoutCoach [data-ink=move] { color: #82ffbd; }
+#dugoutCoach [data-ink=threat] { color: #ff8579; }
+#dugoutCoach .edits { margin: 5px 0; flex-wrap: wrap; }
+#dugoutCoach #pin { color: var(--amber); }
+#dugoutCoach details { border-top: 1px solid #ffffff1f; margin-top: 9px; padding-top: 9px; }
+#dugoutCoach summary { color: #d7c8b0; cursor: pointer; }
+#dugoutCoach details[open] summary { margin-bottom: 8px; }
+#dugoutCoach label, #dugoutCoach small { display: block; }
+#dugoutCoach small { font-size: .71rem; color: #bdb8ae; }
+#dugoutCoach textarea, #dugoutCoach pre {
+  width: 100%; padding: 8px; background: #0003; border-radius: 5px; border: 1px solid #fff2;
+  font: 12px/1.45 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
+  color: #d7e1de; margin: 6px 0; resize: vertical; user-select: text;
+}
+#dugoutCoach pre { max-height: 135px; overflow: auto; }
+#dugoutCoach #drawingError { color: #ff9986; margin: 6px 0 0; }
+#dugoutCoach #drawingError:empty { display: none; }
+body:has(#dugoutCoach:not([hidden]) [data-mode-coach=Draw][aria-pressed=true]) :is(#board,#table) { cursor: crosshair; }
+.immersive #dugoutCoach {
+  position: fixed; top: calc(var(--space) + 58px); left: var(--space);
+  z-index: 3; width: min(314px, 32vw); max-height: calc(100dvh - 174px); overflow: auto;
+  backdrop-filter: blur(16px);
+}
+.immersive:has(#dugoutCoach:not([hidden])) #recent { display: none; }
+@media (max-width: 1100px) {
+  .immersive #coachBtn span { display: none; }
+  .immersive #dugoutCoach { width: min(294px, 40vw); }
+}
+@media (max-width: 760px), (max-height: 550px) {
+  .immersive #dugoutCoach { top: 116px; max-height: 42dvh; width: min(292px, 85vw); }
+}
+@media (max-width: 560px) {
+  .immersive #dugoutCoach { top: 160px; max-height: min(40dvh, 100dvh - 250px); }
+}
+@media (max-height: 550px) and (min-width: 620px) {
+  .immersive #dugoutCoach { top: 58px; max-height: 60dvh; }
+}
