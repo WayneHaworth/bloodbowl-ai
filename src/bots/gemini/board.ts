@@ -1,11 +1,11 @@
-// Ultra-fast board utilities for the Gemini AI: lightweight cloning,
-// player role valuation, push/surf detection, and progress helpers.
+// Ultra-fast board utilities for gemini_v3: lightweight cloning,
+// player role valuation, zero-allocation surf detection, and reusable
+// scratch BoardIndex grids. Zero behavior change.
 
 import {
   distance,
   hasSkill,
   hasTackleZone,
-  neighbours,
   onPitch,
   pushSquares,
   type BotView,
@@ -17,20 +17,29 @@ import {
 
 export const RUSH_ODDS = 5 / 6;
 
+const DX = [-1, -1, -1, 0, 0, 1, 1, 1] as const;
+const DY = [-1, 0, 1, -1, 1, -1, 0, 1] as const;
+
 /** Fast shallow clone of BotView for search (orders of magnitude faster than structuredClone). */
 export function cloneBoard(v: BotView): BotView {
+  const srcPlayers = v.players;
+  const n = srcPlayers.length;
+  const players = new Array<Player>(n);
+  for (let i = 0; i < n; i++) {
+    const p = srcPlayers[i]!;
+    players[i] = p.pos ? { ...p, pos: { x: p.pos.x, y: p.pos.y } } : { ...p };
+  }
   return {
     ...v,
     teams: {
       home: { ...v.teams.home },
       away: { ...v.teams.away },
     },
-    players: v.players.map((p) => (p.pos ? { ...p, pos: { x: p.pos.x, y: p.pos.y } } : { ...p })),
+    players,
     ball: {
       pos: v.ball.pos ? { x: v.ball.pos.x, y: v.ball.pos.y } : null,
       carrier: v.ball.carrier,
     },
-    // Search never mutates format, stack, or prompt.
   };
 }
 
@@ -60,7 +69,7 @@ export function isNearSideline(f: FormatConfig, s: Square): boolean {
 
 /**
  * Relative importance of a player (normalized so an average lineman ~ 1.0).
- * Used for both material evaluation and prioritizing blitz/block/injury targets.
+ * Exact original addition order preserved for bit-identical IEEE-754 floats.
  */
 export function playerValue(p: Player): number {
   let v = 0.65;
@@ -82,18 +91,33 @@ export function playerValue(p: Player): number {
   return Math.max(0.45, v);
 }
 
-/** Can a push from `pusherPos` against a player at `victimPos` surf them off the pitch? */
+/** Zero-allocation check: can a push from `pusherPos` against `victimPos` surf them off the pitch? */
 export function canSurf(board: BotView, pusherPos: Square, victimPos: Square): boolean {
+  const f = board.format;
   const cands = pushSquares(pusherPos, victimPos);
-  const off = cands.filter((s) => !onPitch(board.format, s));
-  if (off.length === 0) return false;
-  // Engine allows surfing only when no empty on-pitch push square exists (unless ALL candidates are off-pitch).
-  const occupied = new Set<number>();
-  for (const p of board.players) {
-    if (p.location === 'pitch' && p.pos) occupied.add(sqKey(board.format, p.pos));
+  let hasOff = false;
+  for (let i = 0; i < cands.length; i++) {
+    const s = cands[i]!;
+    if (!onPitch(f, s)) {
+      hasOff = true;
+    }
   }
-  const hasEmptyOnPitch = cands.some((s) => onPitch(board.format, s) && !occupied.has(sqKey(board.format, s)));
-  return !hasEmptyOnPitch;
+  if (!hasOff) return false;
+  const players = board.players;
+  for (let i = 0; i < cands.length; i++) {
+    const s = cands[i]!;
+    if (!onPitch(f, s)) continue;
+    let occ = false;
+    for (let j = 0; j < players.length; j++) {
+      const p = players[j]!;
+      if (p.location === 'pitch' && p.pos && p.pos.x === s.x && p.pos.y === s.y) {
+        occ = true;
+        break;
+      }
+    }
+    if (!occ) return false;
+  }
+  return true;
 }
 
 /** Fast board lookup snapshot for evaluation and candidate generation. */
@@ -109,37 +133,96 @@ export interface BoardIndex {
   carrier: Player | undefined;
 }
 
-export function indexBoard(board: BotView, side: Side): BoardIndex {
+function fillBoardIndex(target: BoardIndex, board: BotView, side: Side): BoardIndex {
   const f = board.format;
+  const len = f.length;
+  const wid = f.width;
+  const size = len * wid;
   const them: Side = side === 'home' ? 'away' : 'home';
-  const size = f.length * f.width;
-  const occ: (Player | undefined)[] = new Array(size);
-  const ourTz = new Uint8Array(size);
-  const theirTz = new Uint8Array(size);
-  const ourPitch: Player[] = [];
-  const theirPitch: Player[] = [];
-  let carrier: Player | undefined;
 
-  for (const p of board.players) {
+  if (target.occ.length < size) {
+    target.occ = new Array(size);
+    target.ourTz = new Uint8Array(size);
+    target.theirTz = new Uint8Array(size);
+  } else {
+    target.occ.fill(undefined, 0, size);
+    target.ourTz.fill(0, 0, size);
+    target.theirTz.fill(0, 0, size);
+  }
+  target.ourPitch.length = 0;
+  target.theirPitch.length = 0;
+  target.f = f;
+  target.side = side;
+  target.them = them;
+  target.carrier = undefined;
+
+  const carrierId = board.ball.carrier;
+  const players = board.players;
+  const ourTz = target.ourTz;
+  const theirTz = target.theirTz;
+  const occ = target.occ;
+
+  for (let i = 0; i < players.length; i++) {
+    const p = players[i]!;
     if (p.location !== 'pitch' || !p.pos) continue;
-    if (p.id === board.ball.carrier) carrier = p;
-    occ[sqKey(f, p.pos)] = p;
+    const px = p.pos.x;
+    const py = p.pos.y;
+    if (p.id === carrierId) target.carrier = p;
+    occ[px * wid + py] = p;
     const tz = p.side === side ? ourTz : theirTz;
-    if (p.side === side) ourPitch.push(p);
-    else theirPitch.push(p);
+    if (p.side === side) target.ourPitch.push(p);
+    else target.theirPitch.push(p);
     if (hasTackleZone(p)) {
-      for (const n of neighbours(f, p.pos)) {
-        tz[sqKey(f, n)]!++;
+      for (let d = 0; d < 8; d++) {
+        const nx = px + DX[d]!;
+        const ny = py + DY[d]!;
+        if (nx >= 0 && nx < len && ny >= 0 && ny < wid) {
+          tz[nx * wid + ny]!++;
+        }
       }
     }
   }
-  return { f, side, them, occ, ourTz, theirTz, ourPitch, theirPitch, carrier };
+  return target;
+}
+
+export function indexBoard(board: BotView, side: Side): BoardIndex {
+  const f = board.format;
+  const size = f.length * f.width;
+  const idx: BoardIndex = {
+    f,
+    side,
+    them: side === 'home' ? 'away' : 'home',
+    occ: new Array(size),
+    ourTz: new Uint8Array(size),
+    theirTz: new Uint8Array(size),
+    ourPitch: [],
+    theirPitch: [],
+    carrier: undefined,
+  };
+  return fillBoardIndex(idx, board, side);
+}
+
+// Reusable scratch BoardIndex for synchronous evaluateBoard() calls (zero allocations).
+const evalScratch: BoardIndex = {
+  f: null as unknown as FormatConfig,
+  side: 'home',
+  them: 'away',
+  occ: [],
+  ourTz: new Uint8Array(0),
+  theirTz: new Uint8Array(0),
+  ourPitch: [],
+  theirPitch: [],
+  carrier: undefined,
+};
+
+export function indexBoardScratch(board: BotView, side: Side): BoardIndex {
+  return fillBoardIndex(evalScratch, board, side);
 }
 
 /** Find occupant quickly using BoardIndex. */
 export function occAt(idx: BoardIndex, s: Square): Player | undefined {
   if (!onPitch(idx.f, s)) return undefined;
-  return idx.occ[sqKey(idx.f, s)];
+  return idx.occ[s.x * idx.f.width + s.y];
 }
 
 /** Distance helper (Chebyshev). */
@@ -154,7 +237,6 @@ export function isSurfExposed(idx: BoardIndex, p: Player): boolean {
   const enemies = p.side === idx.side ? idx.theirPitch : idx.ourPitch;
   for (const e of enemies) {
     if (!e.pos || e.stance !== 'standing') continue;
-    // Standing opponent already on the inside adjacent square can surf directly.
     if (distance(e.pos, p.pos) === 1 && !isOnSideline(idx.f, e.pos)) {
       if (canSurf({ ...({} as BotView), format: idx.f, players: [...idx.ourPitch, ...idx.theirPitch] }, e.pos, p.pos)) {
         return true;
