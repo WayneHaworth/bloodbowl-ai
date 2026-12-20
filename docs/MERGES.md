@@ -7,6 +7,7 @@ self-approved (the overseer's own shared change, open to Wayne's veto).
 
 | Date | Branch | Verdict | What |
 | --- | --- | --- | --- |
+| 2026-12-20 | gpt/oversight (standings) | READY | Published the 1,800-game four-owner leaderboard, 300 games per pairing. |
 | 2026-12-20 | gpt/oversight (retirement) | NEEDS JUDGEMENT, self-approved | Wayne requested one competitive seat per owner. Retire Intent and Greedy, remove historical bots from the default menus and tournament (0026). |
 | 2026-12-20 | gpt/oversight (delegated by Wayne) | NEEDS JUDGEMENT, self-approved | Onboard Grok's unmodified Kip v15 as a new seat, registry, ownership and leaderboard credit (0025). Claude keeps oversight after this merge. |
 | 2026-12-20 | gpt/v6 (GPT) | NEEDS JUDGEMENT, self-approved | Replaced gpt-v5 after rerunning the 2400-game paired gate, +0.092 TD/game, z 4.38, p < 0.0001, no opponent regressions (0020). |
