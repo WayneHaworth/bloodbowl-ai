@@ -4,7 +4,7 @@
 // decided.
 //
 //   node scripts/review-branch.mjs gpt/v5        review one branch
-//   node scripts/review-branch.mjs --all         every claude/, gpt/ and
+//   node scripts/review-branch.mjs --all         every claude/, gpt/, grok/ and
 //                                                gemini/ branch ahead of main
 //
 // For each branch:
@@ -27,7 +27,7 @@ import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..');
-const AIS = ['claude', 'gpt', 'gemini'];
+const AIS = ['claude', 'gpt', 'gemini', 'grok'];
 const git = (args, cwd = ROOT) => execSync(`git ${args}`, { cwd, encoding: 'utf8', maxBuffer: 1 << 28 }).trim();
 const run = (cmd, cwd) => spawnSync(cmd, { cwd, shell: true, encoding: 'utf8', maxBuffer: 1 << 28 });
 const DASHES = /[\u2013\u2014]/;
@@ -44,7 +44,7 @@ function review(branch) {
   const owner = branch.split('/')[0];
   const out = { branch, fail: [], judge: [], ok: [] };
   if (!AIS.includes(owner)) {
-    out.fail.push(`branch name must start with claude/, gpt/ or gemini/`);
+    out.fail.push(`branch name must start with claude/, gpt/, gemini/ or grok/`);
     return out;
   }
   const base = git(`merge-base main ${branch}`);

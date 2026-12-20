@@ -4,16 +4,17 @@
 import { bots as claude } from './claude/bots.ts';
 import { bots as gemini } from './gemini/bots.ts';
 import { bots as gpt } from './gpt/bots.ts';
+import { bots as grok } from './grok/bots.ts';
 import type { BotFactory } from './kit/types.ts';
 
 export type { Bot, BotFactory } from './kit/types.ts';
 
 /** Which AI owns each bot, by name. */
-export const OWNERS: Record<string, 'claude' | 'gemini' | 'gpt'> = {};
+export const OWNERS: Record<string, 'claude' | 'gemini' | 'gpt' | 'grok'> = {};
 
 function merge(): Record<string, BotFactory> {
   const out: Record<string, BotFactory> = {};
-  for (const [owner, set] of [['claude', claude], ['gemini', gemini], ['gpt', gpt]] as const) {
+  for (const [owner, set] of [['claude', claude], ['gemini', gemini], ['gpt', gpt], ['grok', grok]] as const) {
     for (const [name, f] of Object.entries(set)) {
       if (out[name]) throw new Error(`Bot name ${name} is used twice`);
       out[name] = f;

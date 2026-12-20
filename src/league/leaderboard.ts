@@ -5,6 +5,7 @@
 // Run: npm run leaderboard -- --pairs 50 --jobs 28
 //      npm run leaderboard -- --bots planner,planner@claude-beam,gpt_v4@gpt-v4
 
+import { OWNERS } from '../bots/index.ts';
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -83,7 +84,9 @@ const points = (t: Row): number => (t.w + t.d / 2) / games(t);
 const ranked = [...bots].sort((x, y) => points(total.get(y)!) - points(total.get(x)!));
 const owner = (b: string): string => {
   const n = b.split('@')[0]!;
-  return n.startsWith('gpt') ? 'GPT' : n.startsWith('gemini') ? 'Gemini' : 'Claude';
+  const labels = { claude: 'Claude', gemini: 'Gemini', gpt: 'GPT', grok: 'Grok' };
+  const id = OWNERS[n];
+  return id ? labels[id] : 'Unknown';
 };
 
 const lines: string[] = [];
