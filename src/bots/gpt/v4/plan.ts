@@ -35,10 +35,11 @@ export interface Plan {
   finish?: Action | undefined;
   why: string;
   priority: boolean;
+  push?: { id: string; square: Square };
 }
 
 // One coordinator ranks activations, then replans after the real rolls.
-export function plan(v: BotView, legal: readonly Action[], pitch: Pitch, support = false): Plan {
+export function plan(v: BotView, legal: readonly Action[], pitch: Pitch, support = false, combinations = false): Plan {
   const us = v.active,
     team = v.teams[us];
   const last = team.turn >= v.format.turnsPerHalf;
@@ -77,9 +78,10 @@ export function plan(v: BotView, legal: readonly Action[], pitch: Pitch, support
   const attack = !theirBall && (c || toGo(ball) >= v.format.length * 0.38);
   const shot = !theirBall && findFinish(v, routes);
   if (!theirBall) {
-    const hit = clearance(v, pitch, routes, shot ? shot.chance : 0);
+    const hit = clearance(v, pitch, routes, shot ? shot.chance : 0, combinations && shot ? shot : undefined);
     if (hit) {
       offer(510, hit.p, hit.route, hit.kind, 'Clear a scoring lane', true, hit.q);
+      if (hit.pushTo) choice.push = { id: hit.q.id, square: hit.pushTo };
       if (high) return choice;
     }
   }
