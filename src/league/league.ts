@@ -6,7 +6,7 @@
  * champion, plus a fixed baseline. Update a member when its owner freezes a
  * new champion (a new tag), and record the new baseline in eval/.
  */
-export const LEAGUE = ['planner@claude-beam', 'gemini@gemini-v3', 'gpt_v5@gpt-v5', 'intent@claude-beam'];
+export const LEAGUE = ['planner@claude-beam', 'gemini@gemini-v3', 'gpt_v6@gpt-v6', 'intent@claude-beam'];
 
 /** Seeds for development and gating. */
 export const DEV_SEED = 5000;
