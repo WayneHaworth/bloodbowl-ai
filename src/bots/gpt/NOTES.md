@@ -292,3 +292,13 @@ Checked 320x568, 375x667, 390x844 and landscape browser layouts, plus the
 self-contained bundle with outside resources blocked. All 141 tests passed.
 Next, try Keys and Shadow on hardware. Check one-handed reach, understood
 odds, haptic support and dynamic Safari bars. This is a practice drill only.
+
+## Mobile match lab
+
+Proposed five whole-match interfaces with one shared Session and GPT v6.
+Bot and engine sources matched the frozen tag. Tests passed (143), including
+four matches and interrupted activations. In browser tests a pending pickup,
+a reroll and undo survived changes of view. Keep stage geometry fixed during
+a drag. Deploy only the mobile build to the separate Touch Lab site. Next,
+try a full match on iPhone. Saves are per browser and the miniature view uses
+painted cutouts for mobile performance.
