@@ -8,6 +8,7 @@ import {
   player,
   onPitch,
   sameSquare,
+  testTarget,
   sq,
   type Square,
   type Player,
@@ -17,15 +18,8 @@ import {
 import { buildModel, CLEAR, type Button, type Model } from '../controls.ts';
 import { icon } from '../icons.ts';
 import { formatEvent, bannerFor, faceName } from '../log.ts';
-import {
-  movePreview,
-  blockPreview,
-  passChance,
-  handoffChance,
-  SKILL_HELP,
-  ROLL_NAME,
-  type MovePreview,
-} from '../preview.ts';
+import { movePreview, blockPreview, SKILL_HELP, ROLL_NAME, type MovePreview } from '../preview.ts';
+import { address, describePlay, percentage, playStep, type Play } from './coach.ts';
 import { advise, question, type Tip } from '../coaching/guide.ts';
 import { createMatch, Match, ready, equal, type Team, type Saved } from './match.ts';
 import {
@@ -38,7 +32,6 @@ import {
   name,
   offset,
   paint,
-  percentage,
   piece,
   reduced,
   role,
@@ -71,7 +64,7 @@ const designs = {
   ],
   apprentice: [
     'Apprentice',
-    'Think through a decision, then reveal the coach’s plan.',
+    'See the odds. Tap Why? to learn or Play it to watch.',
     'M2 8l10-5 10 5-10 5zM6 11v6q6 5 12 0v-6M22 8v7',
   ],
 };
@@ -139,7 +132,7 @@ function save() {
     snapshot = json;
   }
 }
-let layer: Layer = 'Zones',
+let layer: Layer = 'Odds',
   teaching = true,
   pointer = ballSquare(match.state) ?? sq(0, 0);
 let paused = false,
@@ -162,7 +155,7 @@ const haptic = (ms = 9) => {
   if (vibration) navigator.vibrate?.(ms);
 };
 const state = () => (replay < 0 ? match.state : match.session.states[replay]!);
-const playable = () => match.mine && replay < 0;
+const playable = () => !playback && match.mine && replay < 0;
 const selected = () => (match.selected ? match.state.players.find((p) => p.id === match.selected) : undefined);
 function button(parent: HTMLElement, label: string, click: () => void, cls = '', symbol = '', sub = '') {
   const b = document.createElement('button');
@@ -190,6 +183,10 @@ function hideEffects() {
   thrower?.stop();
 }
 function dialog(title: string) {
+  if (playback) {
+    playback = undefined;
+    render();
+  }
   clearTimeout(timer);
   sheet.querySelector('h2')!.textContent = title;
   contents.replaceChildren();
@@ -429,6 +426,10 @@ function endReplay() {
 function schedule() {
   clearTimeout(timer);
   if (sheet.open || document.hidden) return;
+  if (playback) {
+    timer = window.setTimeout(advance, 260);
+    return;
+  }
   if (replay >= 0) {
     timer = window.setTimeout(() => {
       if (replay >= match.session.cursor) {
@@ -497,9 +498,6 @@ function changed(before: number) {
   save();
   render();
   schedule();
-}
-function address(s: Square) {
-  return String.fromCharCode(65 + s.y) + (s.x + 1);
 }
 function centrePointer() {
   const s = match.state;
@@ -618,7 +616,7 @@ function makeButton(b: Button, parent: HTMLElement) {
     control.setAttribute('aria-description', b.sub);
   }
 }
-function renderAim(actions: Action[], p: Player | undefined) {
+function renderAim(actions: Action[], p: Player | undefined, card: Play) {
   const a = actions[0]!,
     last = actions.at(-1)!;
   const s = match.state,
@@ -629,11 +627,17 @@ function renderAim(actions: Action[], p: Player | undefined) {
     preview: MovePreview | null = null;
   if (last.type === 'moveTo' && p) {
     preview = movePreview(s, p, to);
-    title = 'Move ' + (preview?.path.length ?? 1) + ' · ' + percentage(preview?.chance ?? 1);
-    const rolls = preview?.rolls.map((r) => ROLL_NAME[r.kind] + ' ' + r.need + '+');
-    body = rolls?.length
-      ? rolls.join(' · ') +
-        (preview!.withRerolls > preview!.chance ? ' · ' + percentage(preview!.withRerolls) + ' with RR' : '')
+    title = 'Move ' + (preview?.path.length ?? 1) + (card.chance !== null ? ' · ' + percentage(card.chance) : '');
+    const risk = preview?.rolls[0];
+    const secure = s.activation?.kind === 'secure';
+    if (preview && secure) for (const r of preview.rolls) if (r.kind === 'pickup') r.need = testTarget(p, 'secure');
+    body = risk
+      ? 'First risk · ' +
+        (secure && risk.kind === 'pickup' ? 'Secure' : ROLL_NAME[risk.kind]) +
+        ' ' +
+        risk.need +
+        '+ at ' +
+        address(risk.square)
       : 'Clear path · no rolls';
   } else if (a.type === 'activate' && a.target && p && target) {
     title = a.kind === 'blitz' ? 'Blitz' : 'Block';
@@ -650,12 +654,7 @@ function renderAim(actions: Action[], p: Player | undefined) {
     } else body = 'Declare on ' + name(target) + '. Move next to them, then block.';
   } else if (a.type === 'pass' || a.type === 'handoff') {
     title = a.type === 'pass' ? 'Pass' : 'Hand off';
-    const rate =
-      p && target?.side === 'home' ? (a.type === 'pass' ? passChance(s, p, target) : handoffChance(s, target)) : null;
-    body =
-      rate && target
-        ? name(target) + ' · ' + percentage(rate.chance) + ' complete'
-        : 'Aim at ' + address(to) + ' · no friendly receiver';
+    body = target?.side === 'home' ? 'Deliver to ' + name(target) : 'Aim at ' + address(to) + ' · no friendly receiver';
   } else if (a.type === 'blitzBlock') {
     title = 'Block';
     body = 'Finish the blitz';
@@ -676,15 +675,129 @@ function renderAim(actions: Action[], p: Player | undefined) {
   button($('choices'), title, () => act(actions), 'primary', 'check');
   return preview;
 }
-function coachStep() {
-  if (!lesson || !playable()) return;
-  if (lesson.action) {
-    act([lesson.action]);
-    return;
+let playback: { card: Play; queue: Action[]; origin: number } | undefined;
+function play(card: Play) {
+  if (!playable() || !card.actions.length) return;
+  resetDrag();
+  const aside = document.querySelector('aside')!;
+  aside.style.minHeight = aside.offsetHeight + 'px';
+  playback = { card, queue: card.actions.slice(), origin: match.session.states.length };
+  advance();
+}
+function advance() {
+  const batch = playback;
+  if (!batch) return;
+  const before = match.session.states.length;
+  const more = playStep(match, batch.queue);
+  // Keep a safe coach move as a single Undo. The first die clears the checkpoint.
+  if (match.checkpoints.includes(batch.origin)) match.checkpoints = match.checkpoints.filter((i) => i <= batch.origin);
+  if (!more) playback = undefined;
+  if (match.session.states.length !== before) changed(before);
+  else {
+    toast('The position changed. Check the next step.');
+    render();
+    schedule();
   }
-  const next = lesson.marks.find((m) => m.ink === 'move')?.points[1];
-  const action = match.legal.find((a) => a.type === 'moveTo' && next && sameSquare(a.square, next));
-  if (action) act([action]);
+}
+function stop() {
+  clearTimeout(timer);
+  playback = undefined;
+  render();
+  schedule();
+}
+
+function odds(card: Play) {
+  return (card.chance === null ? '' : '<strong>' + percentage(card.chance) + '</strong> ') + card.outcome;
+}
+function advice(card: Play | undefined) {
+  const el = $('advice');
+  el.replaceChildren();
+  if (!card || match.ui.confirmEnd) return;
+  const apprentice = mode === 'apprentice';
+  const manual = !!match.aim;
+  const hidden = apprentice && !teaching && !manual;
+  const cap = document.createElement('button');
+  cap.className = 'readLesson';
+  cap.setAttribute('aria-haspopup', 'dialog');
+  const label = hidden ? 'Hint hidden' : card.title;
+  cap.innerHTML =
+    (!manual && !hidden ? glyph('apprentice', 17) : '') +
+    '<span><b>' +
+    label +
+    '</b><small>' +
+    odds(card) +
+    '</small></span><em>' +
+    (hidden ? 'Reveal' : manual ? 'Odds' : 'Why?') +
+    ' ›</em>';
+  cap.onclick = () => {
+    if (hidden) {
+      teaching = true;
+      render();
+    } else explain(card);
+  };
+  el.append(cap);
+  if (!hidden && !manual && card.actions.length) {
+    const b = button(el, 'Play it', () => play(card), 'playIt', 'play');
+    b.setAttribute('aria-description', 'Coach plays ' + card.title + ' until a decision or the end of this play.');
+  }
+}
+function explain(card: Play) {
+  const box = dialog(card.title);
+  const manual = !!match.aim;
+  const run = card.run.length > 0;
+  const headline =
+    card.chance !== null && card.chance > 0 && card.chance < 0.1
+      ? ' · about 1 in ' + Math.round(1 / card.chance).toLocaleString('en-GB')
+      : '';
+  box.innerHTML = '<div class="outcome">' + odds(card) + headline + '</div><p>' + card.reason + '</p>';
+  if (card.rows.length) {
+    const details = document.createElement('details');
+    details.className = 'risk';
+    details.innerHTML =
+      '<summary>Route and odds (' +
+      card.rows.length +
+      ')</summary>' +
+      card.rows.map(([k, t]) => '<div><span>' + k + '</span><b>' + t + '</b></div>').join('') +
+      '<p>' +
+      card.note +
+      ' ' +
+      (card.outcome.includes('incl. RR') ? 'The total assumes available team rerolls.' : '') +
+      ' Pitch numbers show move percentages before team rerolls. Tap a destination for its route.</p>';
+    box.append(details);
+  } else if (card.note) box.insertAdjacentHTML('beforeend', '<p>' + card.note + '</p>');
+  if (!manual && card.actions.length) {
+    const hint = match.state.prompt
+      ? 'Applies this choice only.'
+      : run
+        ? 'Includes the receiver’s run. Stops at any decision.'
+        : card.actions.length === 1
+          ? 'Plays this choice only.'
+          : 'Stops at a decision or the end of this route.';
+    button(
+      box,
+      'Play it',
+      () => {
+        sheet.close();
+        play(card);
+      },
+      'primary',
+      'play',
+      hint,
+    );
+  }
+  button(box, 'Back to pitch', () => sheet.close(), 'row', 'prev');
+  if (mode === 'apprentice' && !manual)
+    button(
+      box,
+      'Hide suggestions',
+      () => {
+        teaching = false;
+        sheet.close();
+      },
+      'row',
+      'hint',
+      question(botView(match.state)),
+    );
 }
 function extras(s: GameState, i: number) {
   const el = $('extra');
@@ -729,90 +842,12 @@ function extras(s: GameState, i: number) {
         render();
       });
   }
-  if (mode === 'apprentice' && playable() && lesson) {
-    const aimed = match.aim;
-    const who = selected();
-    const route = aimed && who && match.actions().at(-1)?.type === 'moveTo' ? movePreview(s, who, aimed) : null;
-    const test = route?.rolls[0];
-    const tip: Tip = route
-      ? {
-          title: test ? 'First risk · ' + ROLL_NAME[test.kind] + ' ' + test.need + '+' : 'Clear route',
-          text: test
-            ? 'At ' +
-              address(test.square) +
-              ' you need ' +
-              test.need +
-              ' or more. ' +
-              (test.kind === 'dodge'
-                ? 'You are leaving a marked square.'
-                : test.kind === 'pickup'
-                  ? 'Failure leaves the ball loose and ends your turn.'
-                  : 'This goes beyond normal movement.')
-            : 'No dice along the path. Check which opponents can reach you afterwards.',
-          marks: [],
-        }
-      : lesson;
-    const line = document.createElement('div');
-    el.append(line);
-    const show = () => explain(tip, !!route);
-    const cap = document.createElement('button');
-    cap.className = 'readLesson';
-    cap.innerHTML = teaching
-      ? '<b>' + tip.title + ' · Why?</b><span>' + tip.text + '</span>'
-      : '<b>Coach’s question</b><span>' + question(botView(s)) + '</span>';
-    cap.onclick = show;
-    line.append(cap);
-    button(el, teaching ? 'Hide' : 'Reveal', () => {
-      teaching = !teaching;
-      render();
-    });
-  }
   if (mode === 'thumb' && playable()) {
     button(el, 'Previous player', () => cycle(-1), 'iconOnly', 'prev');
     const p = playerAt(s, pointer);
     button(el, (p ? name(p) : address(pointer)) + ' · Pick', () => choose(pointer), 'current');
     button(el, 'Next player', () => cycle(1), 'iconOnly', 'next');
   }
-}
-function explain(tip: Tip, route = false) {
-  const box = dialog(tip.title);
-  box.innerHTML =
-    '<p>' +
-    tip.text +
-    '</p>' +
-    (route
-      ? '<p>Odds include free skill retries. Team re-rolls are listed separately.</p>'
-      : '<p>Gold circles mark key players or squares. Green shows the route. Red points to a threat.</p>');
-  button(
-    box,
-    'Show on pitch',
-    () => {
-      teaching = true;
-      sheet.close();
-    },
-    'primary',
-    'hint',
-  );
-  if (
-    tip.action ||
-    tip.marks.some(
-      (m) =>
-        m.ink === 'move' &&
-        m.points[1] &&
-        match.legal.some((a) => a.type === 'moveTo' && sameSquare(a.square, m.points[1]!)),
-    )
-  )
-    button(
-      box,
-      'Play recommended step',
-      () => {
-        sheet.close();
-        coachStep();
-      },
-      'row',
-      'play',
-      'Plays one action. It may roll dice.',
-    );
 }
 function cycle(dir: number) {
   const s = match.state;
@@ -866,6 +901,7 @@ function render() {
   const legal = our ? match.legal : [];
   const i = real ? match.session.cursor : replay;
   const p = real ? selected() : undefined;
+  if (!playback) document.querySelector('aside')!.style.minHeight = '';
   document.body.className = mode;
   document.title = designs[mode][0] + ' | Sevens Match Lab';
   $('modes').innerHTML = glyph(mode) + '<b>' + designs[mode][0] + '</b>' + glyph('down', 17);
@@ -880,11 +916,21 @@ function render() {
         },
       })
     : { hint: '', buttons: [], pickable: [], highlights: [] };
-  if (our && mode === 'apprentice' && s !== lastLesson) {
+  if (our && s !== lastLesson) {
     lesson = advise(botView(s), legal, lesson?.line);
     lastLesson = s;
   }
-  const marks = our && mode === 'apprentice' && teaching && !match.aim ? (lesson?.marks ?? []) : [];
+
+  const actions = our ? match.actions() : [];
+  const aiming = actions.length > 0;
+  const card = our && lesson ? describePlay(botView(s), lesson, match.session.events[i]!, actions) : undefined;
+  const drawing =
+    (mode === 'apprentice' ? teaching : !!(playback || card?.run.length)) &&
+    !aiming &&
+    !match.ui.confirmEnd &&
+    (our || !!playback);
+  const marks = drawing ? (lesson?.marks ?? []) : [];
+  advice(card);
   const tools = $('tools'),
     choices = $('choices'),
     guide = $('guide');
@@ -894,8 +940,18 @@ function render() {
   $('pad').hidden = mode !== 'thumb' || !our;
   extras(s, i);
   let preview: MovePreview | null = null;
-  const actions = our ? match.actions() : [];
-  if (!real) {
+  if (playback) {
+    const { card, queue } = playback;
+    guide.innerHTML = '<b>Coach · ' + card.title + '</b><br>' + odds(card) + ' at start';
+    button(
+      choices,
+      'Stop',
+      stop,
+      'primary',
+      'pause',
+      'Step ' + (card.actions.length - queue.length) + ' of ' + card.actions.length,
+    );
+  } else if (!real) {
     guide.innerHTML = 'Replay · ' + i + ' / ' + match.session.cursor;
     button(choices, 'Back to live match', endReplay, 'primary', 'play');
   } else if (over) {
@@ -926,7 +982,7 @@ function render() {
     );
     button(choices, 'Match log', journal, '', 'log');
   } else if (actions.length) {
-    preview = renderAim(actions, p);
+    preview = renderAim(actions, p, card!);
   } else {
     guide.innerHTML = describe(model, p);
     if (model.pickable.length) {
@@ -1004,7 +1060,7 @@ function render() {
         );
     }
   }
-  if (real) {
+  if (real && !playback) {
     const b = button(
       tools,
       'Undo',
@@ -1027,7 +1083,17 @@ function render() {
     b.disabled = !our || (!match.aim && !match.ui.confirmEnd && !match.ui.selected && !match.checkpoints.length);
     if (p && our) button(tools, 'Stats', () => details(p), '', 'info');
     if (mode === 'broadcast') button(tools, 'Replay', startReplay, '', 'rewind');
-    else if (mode === 'apprentice' && our && lesson) button(tools, 'Coach', () => explain(lesson!), '', 'hint');
+    else if (mode === 'apprentice' && our && card)
+      button(
+        tools,
+        teaching ? 'Hide' : 'Show',
+        () => {
+          teaching = !teaching;
+          render();
+        },
+        '',
+        'hint',
+      );
     else if (!p || !our) button(tools, 'Team', roster, '', 'info');
   }
   choices.className = choices.children.length > 3 ? 'many' : '';
@@ -1043,6 +1109,11 @@ function render() {
     !match.ui.targeting &&
     !!p &&
     legal.some((a) => a.type === 'moveTo' || (a.type === 'activate' && a.playerId === p.id && a.kind === 'move'));
+  if (canWalk && !aiming && (mode !== 'commander' || layer === 'Odds'))
+    guide.insertAdjacentHTML(
+      'beforeend',
+      '<span class="legend">● 100% · Numbers show move % before team rerolls</span>',
+    );
   frame = {
     s,
     mode,
@@ -1050,12 +1121,13 @@ function render() {
     highlights: model.highlights.filter((h) => h.kind !== 'pass' || match.throwing || !!playerAt(s, h.square)),
     layer,
     marks,
+    run: drawing ? (playback?.card.run ?? card?.run ?? []) : [],
     preview,
     aim: our ? match.aim : null,
     pointer: mode === 'thumb' && our ? pointer : null,
     canWalk,
     focus,
-    zoom: follow && !reduced.matches && !our,
+    zoom: follow && !reduced.matches && !our && !playback,
     active: our,
   };
   paint(frame);
@@ -1200,6 +1272,7 @@ window.addEventListener('storage', (e) => {
   resetDrag();
   hideEffects();
   replay = -1;
+  playback = undefined;
   match = restore();
   snapshot = e.newValue;
   lastLesson = undefined;

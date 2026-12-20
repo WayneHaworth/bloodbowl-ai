@@ -4,6 +4,8 @@ import {
   onPitch,
   playerAt,
   sameSquare,
+  sequenceChance,
+  rerollsFor,
   sq,
   type GameState,
   type Player,
@@ -12,7 +14,7 @@ import {
 import { tackleZones, threat, at } from '../../bots/kit/heat.ts';
 import { drawInk, type Mark } from '../coaching/chalk.ts';
 import { sculptFor } from '../tabletop/sculpt.ts';
-import { routeMap, type MovePreview } from '../preview.ts';
+import { movePreview, routeMap, rollsAlong, type MovePreview } from '../preview.ts';
 import type { Highlight } from '../board.ts';
 
 export const modes = ['tabletop', 'broadcast', 'commander', 'thumb', 'apprentice'] as const;
@@ -24,7 +26,6 @@ const art = import.meta.glob<string>('../tabletop/models/*.png', { eager: true, 
 export const image = (s: GameState, p: Player) => art['../tabletop/models/' + sculptFor(p, s.players) + '.png']!;
 export const role = (p: Player) => p.position.split(' ').at(-1)!;
 export const name = (p: Player) => role(p) + ' #' + p.id.slice(1);
-export const percentage = (n: number) => Math.round(100 * n) + '%';
 export const field = $('field');
 const men = $('men');
 let terrain = '';
@@ -191,6 +192,7 @@ export interface Frame {
   highlights: Highlight[];
   layer: Layer;
   marks: Mark[];
+  run: Square[];
   preview: MovePreview | null;
   aim: Square | null;
   pointer: Square | null;
@@ -198,6 +200,30 @@ export interface Frame {
   canWalk: boolean;
   zoom: boolean;
   active: boolean;
+}
+const oddsCache = new WeakMap<GameState, Map<string, number>>();
+function squareChance(s: GameState, p: Player, at: Square, base: number) {
+  const secure = s.activation?.kind === 'secure';
+  if (!secure && (!p.veteran || p.veteranUsed)) return base;
+  let cache = oddsCache.get(s);
+  if (!cache) oddsCache.set(s, (cache = new Map()));
+  const key = p.id + ':' + at.x + ',' + at.y;
+  const old = cache.get(key);
+  if (old !== undefined) return old;
+  const route = movePreview(s, p, at);
+  if (!route) return base;
+  let chance = route.chance;
+  if (secure) {
+    const { steps } = rollsAlong(s, p, route.path, s.activation!.maLeft);
+    for (const step of steps)
+      if (step.kind === 'pickup') {
+        step.kind = 'secure';
+        step.mod = 0;
+      }
+    chance = sequenceChance(p, steps, { ...rerollsFor(s, p), team: 0 });
+  }
+  cache.set(key, chance);
+  return chance;
 }
 let lastState: GameState | undefined;
 let priorMode: Mode | undefined;
@@ -238,6 +264,9 @@ export function paint(view: Frame) {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.font = 'bold 32px Arial';
+    g.lineWidth = 5;
+    g.strokeStyle = '#091616b5';
+    g.strokeText(t, 0, 0);
     g.fillText(t, 0, 0);
     g.restore();
   };
@@ -258,11 +287,14 @@ export function paint(view: Frame) {
     for (const r of routeMap(s, person)?.values() ?? []) {
       if (!r.path.length) continue;
       const p = r.square;
-      const ok = r.chance >= 0.999;
-      fill(p, ok ? '#76ffcb31' : r.chance >= 0.65 ? '#ffca4957' : '#ff655365', 0.05);
-      if (mode === 'commander' && layer === 'Odds')
-        text(p, String(Math.round(r.chance * 100)), ok ? '#99ffe3' : '#ffd785', 0.38);
-      else if (!ok && !(mode === 'commander' && (layer === 'Reach' || layer === 'Zones')))
+      const chance = squareChance(s, person, p, r.chance);
+      const ok = chance >= 1;
+      fill(p, ok ? '#76ffcb31' : chance >= 0.65 ? '#ffca4957' : '#ff655365', 0.05);
+      if (mode !== 'commander' || layer === 'Odds') {
+        const rounded = Math.round(chance * 100);
+        const n = ok ? '•' : rounded === 100 ? '>99' : rounded === 0 && chance > 0 ? '<1' : String(rounded);
+        text(p, n, ok ? '#bef5de' : '#ffe494', ok ? 0.48 : 0.45);
+      } else if (!ok && !(mode === 'commander' && (layer === 'Reach' || layer === 'Zones')))
         text(p, '•', '#ffda85', 0.57);
     }
   }
@@ -281,6 +313,29 @@ export function paint(view: Frame) {
     const u = project(p);
     return sq(u.x * scale, u.y * scale);
   };
+  if (view.run.length) {
+    g.save();
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    g.beginPath();
+    for (const point of view.run) {
+      const u = project(point);
+      g.lineTo(u.x + 0.5, u.y + 0.5);
+    }
+    g.strokeStyle = '#1a281b';
+    g.lineWidth = 0.16;
+    g.stroke();
+    g.setLineDash([0.3, 0.19]);
+    g.strokeStyle = '#ffda72';
+    g.lineWidth = 0.09;
+    g.stroke();
+    const end = project(view.run.at(-1)!);
+    g.setLineDash([]);
+    g.beginPath();
+    g.arc(end.x + 0.5, end.y + 0.5, 0.28, 0, Math.PI * 2);
+    g.stroke();
+    g.restore();
+  }
   if (aim) fill(aim, '#ffda596f', 0);
   g.save();
   g.resetTransform();

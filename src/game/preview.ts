@@ -72,7 +72,7 @@ export function routeMap(state: GameState, p: Player): Map<string, Route> | null
 const clampNeed = (n: number): number => Math.max(2, Math.min(6, n));
 
 /** The rolls a walk along `path` needs, in the order the engine makes them. */
-function rollsAlong(state: GameState, p: Player, path: readonly Square[], maLeft: number): { rolls: StepRoll[]; steps: RollStep[] } {
+export function rollsAlong(state: GameState, p: Player, path: readonly Square[], maLeft: number): { rolls: StepRoll[]; steps: RollStep[] } {
   const rolls: StepRoll[] = [];
   const steps: RollStep[] = [];
   const ballLoose = !state.ball.carrier && state.ball.pos;

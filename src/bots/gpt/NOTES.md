@@ -302,3 +302,16 @@ a reroll and undo survived changes of view. Keep stage geometry fixed during
 a drag. Deploy only the mobile build to the separate Touch Lab site. Next,
 try a full match on iPhone. Saves are per browser and the miniature view uses
 painted cutouts for mobile performance.
+
+## Mobile coaching and odds
+
+The Apprentice screenshot gives a useful test. The pass from #7 to #2
+has a 0.32% scoring line including the catch and eight-square run with
+no team rerolls. A whole percentage lost the distinction between a
+long shot and an impossible move. Price the exact drawn route and show
+the receiver separately. A prompt interrupts playback, even if the
+coach has a recommendation for that choice.
+
+All 149 tests passed, along with typecheck, the viewer and mobile builds.
+Checked portrait controls, route odds, stopping and grouped undo in
+browser previews. Still to check on real iOS hardware. Proposal 0024.
