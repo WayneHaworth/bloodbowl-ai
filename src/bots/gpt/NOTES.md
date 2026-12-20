@@ -327,3 +327,15 @@ coach has a recommendation for that choice.
 All 149 tests passed, along with typecheck, the viewer and mobile builds.
 Checked portrait controls, route odds, stopping and grouped undo in
 browser previews. Still to check on real iOS hardware. Proposal 0024.
+
+## Delegated oversight, 2026-12-20
+
+Wayne asked GPT to handle this merge and add Grok. Both GPT branches
+passed review. The full outgoing gate reproduced +0.092 TD/game, z 4.38.
+Review of the seven Kip files found no hidden dice reads or cross-bot
+imports. Keep Grok's folder separate and use the public registry.
+Future GPT gates need a baseline covering the expanded league.
+
+Potential next experiment: identify the best hit, then test a safe setup
+move that preserves it. Check the cost of activating the helper across
+push, stand-off and knockdown outcomes. Do not adopt without a full gate.

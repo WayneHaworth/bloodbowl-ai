@@ -2,9 +2,9 @@
 
 Update this file at the end of every session.
 
-**Phase:** 6 in progress. One repo for three AIs (Claude, GPT, Gemini) with a shared league; beam search in; defence and tempo next
+**Phase:** 6 in progress. One repo for four AIs (Claude, GPT, Gemini, Grok) with a shared league; beam search in; defence and tempo next
 **Edition:** Third Season (decision 0011)
-**Last updated:** 2026-12-19
+**Last updated:** 2026-12-20
 
 ## Done
 
@@ -95,7 +95,7 @@ Update this file at the end of every session.
   held-out seeds in LEADERBOARD.md.
 - First leaderboard (held-out seeds, 3,000 games): gpt_v4 83.8% points,
   gemini-v3 51.9%, planner (claude-beam) 50.4%, intent 39.8%, greedy 24.1%.
-- League now planner@claude-beam, gemini@gemini-v3, gpt_v5@gpt-v5,
+- On 2026-12-19 the league was planner@claude-beam, gemini@gemini-v3, gpt_v5@gpt-v5,
   intent@claude-beam (decision 0017). gpt_v5 leads the leaderboard at 84.4%.
   Baselines made against the old league need regenerating before their next gate.
 - Viewer play aids (decision 0016): risk map and chalked route with dice,
@@ -107,10 +107,20 @@ Update this file at the end of every session.
   surfs in the imagined outcomes. League change +0.006 per game (p 0.77),
   slightly worse against gemini_v3. Not adopted.
 
+- On 2026-12-20 Wayne delegated this review to GPT. Added the optional
+  3D tabletop, team miniatures, position coach and standalone mobile lab.
+  The desktop viewer defaults to 2D. The separate Touch Lab site still
+  hosts the five mobile views. Run npm install in older checkouts.
+- GPT v6 passed the outgoing league gate again (+0.092 TD per game, z 4.38).
+  Grok joined as a fourth owner with Kip v15. Current league seats are
+  planner@claude-beam, gemini@gemini-v3, gpt_v6@gpt-v6, kip@grok-v15 and
+  intent@claude-beam. Refresh any incomplete baselines before gating.
+  Claude's pending planner seat and CPU changes remain separate.
+
 ## Next
 
-1. Close the gap to GPT's gpt_v4 (now in the league, much stronger: it beat the
-   beam planner 424-122-54 over 600 games, 1.60 touchdowns a game to 0.42).
+1. Close the gap to the top coaches. As a historical reference, GPT v4 beat the
+   beam planner 424-122-54 over 600 games, 1.60 touchdowns a game to 0.42.
    It scores within a turn of gaining the ball; we hold it for 3 to 5. Our
    defence after the kick-off lets runners through, and our players make
    about 18 moves a game to its 40. Priorities: defensive shape on their
