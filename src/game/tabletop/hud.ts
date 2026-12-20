@@ -28,7 +28,7 @@ export function mountHud(table: Table) {
   const root = document.createElement('div');
   root.id = 'tableHud';
   root.innerHTML = `
-    <div class="table-bar north-west">
+    <div class="table-bar north-west" id="matchBar">
       ${button('match', 'match', 'Match')}
       <button id="watchPause"></button>
       <button id="back2d">2D</button>
@@ -85,6 +85,7 @@ export function mountHud(table: Table) {
     get(destination).append(node);
     restore.push(() => marker.replaceWith(node));
   }
+  move('#coachBtn', 'matchBar');
   move('.tabs', 'menu-match');
   move('.options', 'menu-match');
   move('footer', 'menu-match');
@@ -138,6 +139,7 @@ export function mountHud(table: Table) {
   }
   tool('clean').onclick = get('reveal').onclick = clean;
   window.addEventListener('keydown', e => {
+    if (e.target instanceof HTMLTextAreaElement) return;
     if (table.rolls.waiting()) return;
     if (e.key === 'Escape' && (document.body.classList.contains('clean-table') || root.querySelector('.drawer:not([hidden])'))) {
       e.stopImmediatePropagation();

@@ -5,8 +5,8 @@
 // Play aids (decision 0016): a risk-washed reach map and a chalked route with
 // the dice each square needs, block odds on hover, a player card, a plain
 // English log with turnover banners, undo for anything that rolled no dice,
-// a check before risky moves and early end turns, and a coach's Hint from
-// the planner, which sees exactly what a bot would see.
+// a check before risky moves and early end turns, and a read-only coach
+// working from the public position.
 
 import { BOTS, blitzDanger, passLanes, routes, safeSquares, tackleZones, threat, type Bot } from '../bots/index.ts';
 import {
@@ -32,14 +32,9 @@ import { ROLL_NAME, SKILL_HELP, blockPreview, handoffChance, movePreview, passCh
 import { Session } from './session.ts';
 import { sculptFor } from './tabletop/sculpt.ts';
 import './style.css';
+import { mountCoach } from './coaching/panel.ts';
 
 type Mode = 'play' | 'watch' | 'replay';
-/**
- * The Hint button is off until the planner is a coach worth copying: it still
- * ends turns with players idle (it makes about half the moves gpt_v4 does).
- * The code stays so it can come back with a stronger planner.
- */
-const HINTS_ENABLED = false;
 const SPEEDS: Record<string, number> = { slow: 900, normal: 350, fast: 90, instant: 0 };
 
 const app = document.querySelector<HTMLElement>('#app')!;
@@ -52,6 +47,7 @@ app.innerHTML = `
       <button data-mode="replay" role="tab">Replay</button>
     </nav>
     <div class="table-tools">
+      <button id="coachBtn" aria-label="Coach" title="Coach (H)" aria-expanded="false" aria-controls="dugoutCoach">${icon('hint')}<span>Coach</span></button>
       <button id="toggle3d" aria-pressed="false">3D table</button>
       <span id="cameraTools" hidden>
         <button id="fit" data-camera="fit">Table</button>
@@ -96,14 +92,13 @@ app.innerHTML = `
     </div>
     <aside class="panel">
       <div class="sheet" id="sheet"></div>
+      <section id="dugoutCoach" aria-label="Match coach" hidden></section>
       <div class="turnbox" id="turnbox">
         <div class="hint" id="hint"></div>
         <div class="buttons" id="buttons"></div>
         <div class="tools" id="tools">
-          <button id="hintBtn" class="tool" ${HINTS_ENABLED ? '' : 'hidden'} title="Ask the planner what it would do (H)">${icon('hint')}<span>Hint</span></button>
           <button id="undoBtn" class="tool" title="Take back moves that rolled no dice (Z)">${icon('undo')}<span>Undo</span></button>
         </div>
-        <div class="coach" id="coach" hidden></div>
       </div>
       <div class="dugouts" id="dugouts"></div>
       <ol class="log" id="log"></ol>
@@ -153,19 +148,17 @@ let model: Model | null = null;
 /** States-length before each of the human's actions this turn, for undo. */
 let checkpoints: number[] = [];
 
-interface Coach {
-  /** Session length the hint was made for; it goes stale when the game moves on. */
-  at: number;
-  action: Action;
-  text: string;
-  chalk: ChalkPath | null;
-  rings: { square: Square; tone: 'plan' | 'target' }[];
-  /** Actions "Play it" would take. */
-  play: Action[];
-}
-let coach: Coach | null = null;
-let coachBot: Bot | null = null;
-let thinking = false;
+const coach = mountCoach(() => {
+  if (!coach.open) coachedState = undefined;
+  if (coach.drawing()) {
+    table?.cancel();
+    ui = { ...CLEAR };
+  }
+  hover = null;
+  render();
+});
+let coachedState: GameState | undefined;
+let coachedSide: Side | null = null;
 
 function newGame(): void {
   const seed = Math.floor(Math.random() * 1_000_000_000);
@@ -198,8 +191,6 @@ function start(replay: Replay): void {
   ui = { ...CLEAR };
   paused = false;
   checkpoints = [];
-  coach = null;
-  coachBot = null;
   hideBanner();
   $('pause').textContent = 'Pause';
   render();
@@ -267,7 +258,6 @@ function undo(): void {
   checkpoints.pop();
   session.truncate(at);
   ui = { ...CLEAR };
-  coach = null;
   render();
 }
 
@@ -293,7 +283,6 @@ function schedule(): void {
       session.apply(bot.decide(botView(s), legal));
     }
     checkpoints = [];
-    coachBot = null;
     if (delay > 0 || isHumanTurn()) announce(before);
     render(before);
     schedule();
@@ -322,93 +311,6 @@ function announce(fromLength: number): void {
 function hideBanner(): void {
   $('banner').classList.remove('show');
 }
-
-// ---------------------------------------------------------------------------
-// Coach's hint: the planner, seeing only the bot view, says what it would do.
-
-function askCoach(): void {
-  if (!HINTS_ENABLED || !isHumanTurn() || thinking) return;
-  thinking = true;
-  $('coach').hidden = false;
-  $('coach').innerHTML = `<span class="lbl">Coach</span><p>Thinking about it.</p>`;
-  window.setTimeout(() => {
-    try {
-      coach = makeHint();
-    } finally {
-      thinking = false;
-      render();
-    }
-  }, 20);
-}
-
-function makeHint(): Coach | null {
-  const s = session.live;
-  const legal = legalActions(s);
-  const view = botView(s);
-  const at = session.states.length;
-  const act = s.activation;
-  // Mid-activation, only the bot that planned it knows where it was going.
-  const continuing = act && coachBot?.intent?.()?.playerId === act.playerId;
-  if (act && !continuing) return { at, action: legal[0]!, text: 'Hints start at the beginning of a player\u2019s action. Finish this one, then ask again.', chalk: null, rings: [], play: [] };
-  if (!continuing) coachBot = BOTS['planner']!(Math.floor(Math.random() * 1e9));
-  const bot = coachBot!;
-  const action = bot.decide(view, legal);
-  const why = bot.explain?.() ?? '';
-  const name = (id: string | undefined): string => who(s, id);
-
-  switch (action.type) {
-    case 'activate': {
-      const intent = bot.intent?.();
-      const p = s.players.find((q) => q.id === action.playerId)!;
-      const rings: Coach['rings'] = p.pos ? [{ square: p.pos, tone: 'plan' }] : [];
-      const target = intent?.targetId ?? action.target;
-      const tp = target ? s.players.find((q) => q.id === target) : undefined;
-      if (tp?.pos) rings.push({ square: tp.pos, tone: tp.side === p.side ? 'plan' : 'target' });
-      const path = intent?.playerId === p.id ? [...intent.path] : [];
-      const verb = { move: 'Move', block: 'Block with', blitz: 'Blitz with', pass: 'Pass with', handoff: 'Hand off with', secure: 'Secure the ball with' }[action.kind];
-      const tail = tp ? (action.kind === 'handoff' || action.kind === 'pass' ? ` to ${name(tp.id)}` : action.kind === 'move' ? '' : ` on ${name(tp.id)}`) : '';
-      const mp = path.length && p.pos ? movePreview(s, p, path.at(-1)!) : null;
-      const risk = mp && mp.rolls.length ? ` The walk is ${Math.round(mp.chance * 100)}% without re-rolls.` : '';
-      return {
-        at,
-        action,
-        text: `${verb} ${name(p.id)}${tail}.${risk}${why ? ` <span class="why">${why}</span>` : ''}`,
-        chalk: path.length && p.pos ? { from: p.pos, path, rolls: mp?.rolls ?? [], tone: 'plan' } : null,
-        rings,
-        play: [action, ...path.map((square) => ({ type: 'moveTo', square }) as Action)],
-      };
-    }
-    case 'moveTo': {
-      const intent = bot.intent?.();
-      const me = act ? s.players.find((q) => q.id === act.playerId) : undefined;
-      const path = intent ? [...intent.path] : [action.square];
-      const from = me?.pos;
-      const idx = path.findIndex((q) => q.x === action.square.x && q.y === action.square.y);
-      const rest = idx >= 0 ? path.slice(idx) : [action.square];
-      return { at, action, text: 'Keep walking along the chalk line.', chalk: from ? { from, path: rest, rolls: [], tone: 'plan' } : null, rings: [], play: rest.map((square) => ({ type: 'moveTo', square }) as Action) };
-    }
-    case 'blitzBlock':
-      return { at, action, text: `Throw the block now.${why ? ` <span class="why">${why}</span>` : ''}`, chalk: null, rings: [], play: [action] };
-    case 'handoff':
-      return { at, action, text: `Hand the ball to ${name(action.targetId)}.`, chalk: null, rings: [], play: [action] };
-    case 'pass':
-      return { at, action, text: 'Throw to the ringed square.', chalk: null, rings: [{ square: action.square, tone: 'plan' }], play: [action] };
-    case 'endActivation':
-      return { at, action, text: 'Stop here and finish with this player.', chalk: null, rings: [], play: [action] };
-    case 'endTurn':
-      return { at, action, text: 'The coach would end the turn here.', chalk: null, rings: [], play: [action] };
-    case 'kick':
-      return { at, action, text: 'Kick to the ringed square.', chalk: null, rings: [{ square: action.square, tone: 'plan' }], play: [action] };
-    case 'setupAuto':
-      return { at, action, text: 'Take the default formation.', chalk: null, rings: [], play: [action] };
-    case 'push':
-      return { at, action, text: 'Push them to the ringed square.', chalk: null, rings: [{ square: action.square, tone: 'plan' }], play: [action] };
-    default:
-      return { at, action, text: 'The coach would pick the highlighted option.', chalk: null, rings: [], play: [action] };
-  }
-}
-
-const liveCoach = (): Coach | null => (coach && coach.at === session.states.length && isHumanTurn() ? coach : null);
 
 // ---------------------------------------------------------------------------
 // Previews: what the hovered (or armed) square would mean.
@@ -512,6 +414,12 @@ function render(from = session.cursor): void {
   if (humanTurn && ui.selected && s.players.find((q) => q.id === ui.selected)?.side !== humanSide) ui = { ...CLEAR };
   model = humanTurn ? buildModel(s, legal, ui, { act: humanAct, setUi: (u) => { ui = u; render(); } }) : null;
 
+  const side = live ? humanSide : null;
+  if (coach.open && (s !== coachedState || coachedSide !== side)) {
+    coachedState = s;
+    coachedSide = side;
+    coach.update(botView(s), live ? legal : legalActions(s), session.cursor, side);
+  }
   renderBoard();
   $('sheet').innerHTML = sheet(s);
   $('turnbox').dataset['side'] = s.phase === 'turn' ? actingSide(s) : '';
@@ -519,7 +427,7 @@ function render(from = session.cursor): void {
     ? 'Drag your figures from the tray or take the default formation.'
     : model ? model.hint : statusLine(s, live);
   renderButtons(model?.buttons ?? []);
-  renderTools(humanTurn);
+  renderTools();
   renderDugouts(s, model?.pickable ?? []);
   renderLog();
   if (table) {
@@ -548,8 +456,7 @@ function renderBoard(): void {
   if (!table) board.layout(s.format, frame.clientWidth, maxHeight);
 
   const armedSq = ui.armed ? (([x, y]) => ({ x: x!, y: y! }))(ui.armed.split(',').map(Number)) : null;
-  const pv = humanTurn ? previewAt(s, legal, hover ?? armedSq) : null;
-  const c = liveCoach();
+  const pv = humanTurn && !coach.drawing() ? previewAt(s, legal, hover ?? armedSq) : null;
 
   // Where the active or selected player could walk, washed by risk.
   let reach: { square: Square; chance: number }[] | undefined;
@@ -567,8 +474,9 @@ function renderBoard(): void {
     selected: humanTurn ? ui.selected ?? s.activation?.playerId ?? null : focus,
     overlay: buildOverlay(s, focus),
     ...(reach ? { reach } : {}),
-    chalk: pv?.chalk ?? c?.chalk ?? null,
-    rings: [...(pv?.rings ?? []), ...(pv ? [] : (c?.rings ?? []))],
+    chalk: pv?.chalk ?? null,
+    rings: pv?.rings ?? [],
+    marks: coach.marks,
     hover: humanTurn ? hover : null,
   };
   if (table) table.draw(view, frame.clientWidth, maxHeight);
@@ -629,8 +537,7 @@ function playerCard(s: GameState, p: Player, compare: boolean): string {
 function renderButtons(list: Button[]): void {
   const box = $('buttons');
   box.replaceChildren();
-  const c = liveCoach();
-  const suggested = c ? JSON.stringify(c.action) : null;
+  const suggested = coach.suggestion ? JSON.stringify(coach.suggestion) : null;
   for (const b of list) {
     const el = document.createElement('button');
     const isSuggested = suggested !== null && b.action !== undefined && JSON.stringify(b.action) === suggested;
@@ -642,27 +549,9 @@ function renderButtons(list: Button[]): void {
   }
 }
 
-function renderTools(humanTurn: boolean): void {
+function renderTools(): void {
   $<HTMLButtonElement>('undoBtn').disabled = undoTarget() === null;
-  $<HTMLButtonElement>('hintBtn').disabled = !humanTurn || thinking;
   $('tools').hidden = mode !== 'play';
-  const c = liveCoach();
-  const box = $('coach');
-  if (thinking) return;
-  if (!c) {
-    box.hidden = true;
-    return;
-  }
-  box.hidden = false;
-  box.innerHTML = `<span class="lbl">Coach</span><p>${c.text}</p>`;
-  if (c.play.length && c.play[0]!.type !== 'endTurn' && !c.text.startsWith('Hints start')) {
-    const go = document.createElement('button');
-    go.className = 'act quiet';
-    go.innerHTML = `${icon('check', 16)}<span class="label">Play it</span>`;
-    go.title = 'Make this move for you. Dice are rolled as normal.';
-    go.onclick = () => humanAct(c.play);
-    box.append(go);
-  }
 }
 
 /** The player the AI view is about: the selected one, else whoever is acting, else the carrier. */
@@ -815,6 +704,7 @@ board.canvas.addEventListener('pointerdown', (e) => {
 });
 
 function tap(square: Square | null, pointerType: string, drop = false) {
+  if (coach.tap(square)) return;
   if (!isHumanTurn()) {
     // Watching, waiting or looking back: a tap picks whose eyes the AI view uses.
     const at = square ? session.viewed.players.find((q) => q.pos && q.pos.x === square.x && q.pos.y === square.y) : undefined;
@@ -840,7 +730,7 @@ board.canvas.addEventListener('pointermove', (e) => {
   point(board.squareAt(e.clientX, e.clientY));
 });
 function point(sq: Square | null) {
-  if (table?.rolls.waiting()) return;
+  if (table?.rolls.waiting() || coach.drawing()) return;
   if (sq?.x === hover?.x && sq?.y === hover?.y) return;
   hover = sq;
   renderBoard();
@@ -850,6 +740,7 @@ board.canvas.addEventListener('pointerleave', () => {
   renderBoard();
 });
 function canLift(sq: Square | string) {
+  if (coach.drawing()) return;
   const s = session.live;
   if (!isHumanTurn() || !session.atLive || mode === 'replay' || s.prompt || ui.targeting) return;
   const p = typeof sq === 'string' ? s.players.find(player => player.id === sq) : playerAt(s, sq);
@@ -923,7 +814,6 @@ $('labels').onclick = () => {
 };
 
 $('banner').onclick = hideBanner;
-$('hintBtn').onclick = askCoach;
 $('undoBtn').onclick = undo;
 
 for (const b of document.querySelectorAll<HTMLButtonElement>('.tabs button')) b.onclick = () => setMode(b.dataset['mode'] as Mode);
@@ -949,12 +839,13 @@ $('last').onclick = () => {
   schedule();
 };
 window.addEventListener('keydown', (e) => {
-  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
   if (e.key === 'ArrowLeft') seekTo(session.cursor - 1);
   if (e.key === 'ArrowRight') seekTo(session.cursor + 1);
   if (e.key === 'z' || e.key === 'Z') undo();
-  if (e.key === 'h' || e.key === 'H') askCoach();
+  if (!e.repeat && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'h') $('coachBtn').click();
   if (e.key === 'Escape') {
+    if (coach.open) { $('coachBtn').click(); return; }
     table?.cancel();
     ui = { ...CLEAR };
     render();
@@ -985,4 +876,6 @@ window.addEventListener('resize', () => render());
 // Start in play mode.
 session = new Session({ version: 1, format: 'sevens', home: 'human', away: 'orc', seed: 1, actions: [] });
 setMode('play');
-if (new URLSearchParams(location.search).get('view') === '3d') toggle.click();
+const params = new URLSearchParams(location.search);
+if (params.get('coach') === '1') $('coachBtn').click();
+if (params.get('view') === '3d') toggle.click();

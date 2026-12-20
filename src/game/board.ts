@@ -2,6 +2,7 @@
 // squares. In a portrait container the pitch is drawn upright (home end zone
 // at the bottom) so squares stay large enough to tap on a phone.
 
+import { drawInk, type Mark } from './coaching/chalk.ts';
 import {
   isEndZoneOf,
   isLineOfScrimmage,
@@ -50,6 +51,7 @@ export interface BoardView {
   /** Squares to ring: a player the coach suggests, or the target of a preview. */
   rings?: { square: Square; tone: 'plan' | 'target' }[];
   hover?: Square | null;
+  marks?: readonly Mark[];
 }
 
 /** Position without the team prefix: 'Human Blitzer' becomes 'Blitzer'. */
@@ -188,6 +190,7 @@ export class Board {
     const { ctx, cell } = this;
     for (const r of view.rings ?? []) this.drawRing(r.square, r.tone);
     if (view.chalk) this.drawChalk(view.chalk);
+    if (view.marks?.length) drawInk(ctx, view.marks, cell, s => this.px(s));
     if (view.hover) {
       const p = this.px(view.hover);
       ctx.strokeStyle = 'rgba(244, 240, 228, 0.55)';

@@ -95,7 +95,7 @@ export function camera(canvas: HTMLCanvasElement, refresh: () => void) {
   window.addEventListener('blur', stop);
   window.addEventListener('keydown', e => {
     if (canvas.hidden || e.altKey || e.ctrlKey || e.metaKey || !['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) return;
-    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
     if (!keys.size) last = performance.now();
     transition = undefined;
     keys.add(e.code);

@@ -276,3 +276,10 @@ selected on those games.
   repeated kit colours in mirror matches. Keep the rings for side identity.
   For further rosters check the silhouette from behind and keep the ball
   separate. No bot, league or engine changes in this proposal.
+
+## Tabletop coach proposal
+
+Added Guide, Tutor and position-bound drawings in 2D and 3D. Checked 139
+tests and walked 4,651 replay positions. A local update on each decision is
+enough for instant hints. Live conversation needs an active chat request.
+Next, try it in a real match and check mid-activation guidance.

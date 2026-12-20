@@ -124,7 +124,13 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
   const selected = halo(0xffed5a, .5);
   scene.add(ball, possession, selected);
   const figures = new T.Group();
-  scene.add(figures);
+  // Ghosts borrow the sculpt geometry. Keep them out of picking, dice,
+  // animation and shadow calculations.
+  const ghosts = new T.Group();
+  const ghostInk = new T.MeshStandardMaterial({
+    color: 0x7dffcb, emissive: 0x196254, transparent: true, opacity: .38, depthWrite: false,
+  });
+  scene.add(figures, ghosts);
   const motion = movement(figures);
   let holder: T.Object3D | undefined;
   let format: FormatConfig | undefined;
@@ -304,6 +310,18 @@ export async function createTable(canvas: HTMLCanvasElement, onFailure: (error: 
       if (pos) {
         at(ball, pos, carrier ? 1.51 : .16);
         at(possession, pos, .016);
+      }
+    }
+    if (rebuild || previous?.marks !== view.marks || previous?.state !== s) {
+      ghosts.clear();
+      for (const mark of view.marks ?? []) {
+        if (mark.ink !== 'ghost') continue;
+        const player = s.players.find(p => p.id === mark.player);
+        if (!player) continue;
+        const preview = new T.Mesh(miniature(player, false, s.players).geometry, ghostInk);
+        at(preview, mark.points[0]!, .02);
+        preview.rotation.y = (player.side === 'home' ? 1 : -1) * Math.PI / 2;
+        ghosts.add(preview);
       }
     }
     previous = view;
