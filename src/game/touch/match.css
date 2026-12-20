@@ -107,7 +107,6 @@ dialog .row svg{width:24px;height:24px}
 .readLesson em{font:700 13px system-ui;white-space:nowrap;color:#795219}
 #advice{background:#fff1cb;color:#25332b;margin:0 -12px;padding:7px 12px}
 .readLesson strong{color:#075c45;font-size:15px}
-.playIt{background:#125441;color:#fff6d7;min-height:46px;white-space:nowrap;font-size:14px;gap:4px}
 .outcome{color:var(--accent);font-size:16px;margin:8px 0}
 .outcome strong{font-size:22px}
 .risk{margin:6px 0 12px;background:#0002;border-radius:var(--round);padding:0 12px}
@@ -115,8 +114,6 @@ dialog .row svg{width:24px;height:24px}
 .risk div{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--rule);font-size:14px}
 .risk p{padding-bottom:12px;font-size:13px}
 @media(max-width:365px){
- .playIt{padding:0 10px}
- .playIt svg{display:none}
  .readLesson b{font-size:15px}
 }
 @media(min-width:740px) and (min-height:545px),(orientation:landscape) and (min-width:540px){
@@ -193,3 +190,36 @@ dialog .row svg{width:24px;height:24px}
 #field .lit{background:var(--accent);color:#102e27;font-weight:900}
 #square{right:calc(100% + 1px);top:100%;width:24px;height:21px;justify-content:center;font-size:11px;color:var(--accent)}
 #tools button[aria-expanded=true]{color:var(--accent);background:#ffe49b17}
+
+#brand{font-size:14px;font-weight:700;padding:0 4px;white-space:nowrap;color:var(--muted)}
+#journal{font-size:13px;padding:0 6px}
+.team small{font-size:12px;letter-spacing:0;font-weight:500;color:#e4ece7}
+.numbers strong{font-size:30px}
+.focus{display:grid;gap:3px;min-width:0}
+.focus small{font-size:12px;line-height:1.25;font-weight:850;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.focus>strong{font-size:clamp(19px,4.8vw,23px);font-weight:800;letter-spacing:-.04em;line-height:1.12;color:#fff9ee}
+.picking{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 6px}
+.picking #guide{padding:13px 0}
+.picking #tools,.picking #feed{grid-column:1/-1}
+.picking #choices button{font-size:14px;min-height:44px;background:none;border:1px solid #ffffff36}
+.coaching #advice{margin:0;padding:12px 0;border:0;background:none;color:#dceae4}
+.coaching #guide{display:none}
+.coaching #choices{flex-wrap:nowrap;padding-bottom:6px}
+.coaching #choices button{padding:5px 7px;font-size:14px;white-space:nowrap}
+.coaching .focus div{font-size:14px}
+.coaching .focus div strong{color:#91efc6}
+@media(max-width:739px) and (orientation:portrait){
+ .picking,.coaching{min-height:137px}
+ .picking{align-content:center}
+ .coaching #advice{padding:9px 0}
+}
+@media(min-width:740px) and (min-height:545px),(orientation:landscape) and (min-width:540px){
+ .picking{grid-template-rows:auto auto minmax(0,1fr)}
+ .picking #feed{align-self:start}
+}
+@media(max-width:374px),(orientation:landscape) and (max-width:1050px){
+ #brand,.picking #choices button,.coaching #choices button{font-size:13px}
+ .coaching #choices button svg{display:none}
+ .focus>strong{font-size:18px}
+ .picking #choices button{padding:4px 6px}
+}

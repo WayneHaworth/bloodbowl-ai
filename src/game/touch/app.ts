@@ -25,11 +25,10 @@ import { createMatch, Match, ready, equal, type Team, type Saved } from './match
 import { $, hit, highlight, reduced, image, name, paint, role, wide, type Frame } from './pitch.ts';
 
 const symbols: Record<string, string> = {
-  apprentice: 'M2 8l10-5 10 5-10 5zM6 11v6q6 5 12 0v-6M22 8v7',
   buzz: 'M8 13V4a2 2 0 014 0v7-2a2 2 0 014 0v2a2 2 0 014 1v4l-3 6H9l-6-8q0-3 3-2l2 1',
   formation: 'M3 7l9-5 9 5-9 5zM3 12l9 5 9-5M3 17l9 5 9-5',
-  log: 'M5 5h15M5 12h15M5 19h10',
-  menu: 'M3 6h18M3 12h18M3 18h18M8 4v4m8 2v4M9 16v4',
+  log: 'M3 4v6h6M3 10a9 9 0 119 11 9 9 0 01-8-5M12 7v5l3 2',
+  menu: 'M10 2h4l.6 2.4 2 .9L19 4l2 3-1.6 2 .6 2 2 .8v3l-2.5.5-.9 1.7 1 2.3-3 2-1.8-1.6-1.9.4-.9 2h-3l-.5-2.5-1.9-1-2 1-2-3 1.5-2-.5-2-2-.7v-3l2.4-.6 1-1.9-1-2 3-2 1.8 1.5 2-.6ZM15.5 12a3.5 3.5 0 11-7 0 3.5 3.5 0 017 0',
   next: 'M9 6l6 6-6 6',
   prev: 'M15 6l-6 6 6 6',
   play: 'M6 4l13 8-13 8Z',
@@ -223,9 +222,8 @@ sheet.onclick = (e) => {
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) sheet.close();
   }
 };
-$('brand').innerHTML = glyph('apprentice') + '<b>Apprentice</b>';
 $('menu').innerHTML = glyph('menu');
-$('journal').innerHTML = glyph('log');
+$('journal').innerHTML = glyph('log', 18) + 'Match log';
 $('journal').onclick = () => journal();
 $('menu').onclick = () => options();
 
@@ -241,7 +239,7 @@ function options() {
   box.innerHTML =
     '<p>' +
     (canSave ? 'Progress saves in this browser.' : 'Storage unavailable. Keep this tab open.') +
-    ' You play the blue side against GPT v6.</p><h3>Opponent speed</h3>';
+    ' You play the blue side against GPT v6. A team reroll gives you another try on an eligible roll. Save one for a risk you cannot afford to fail.</p><h3>Opponent speed</h3>';
   const strip = document.createElement('div');
   strip.className = 'strip';
   box.append(strip);
@@ -532,9 +530,10 @@ function score(s: GameState) {
     b = s.teams.away;
   const tile = (side: 'home' | 'away') => {
     const t = s.teams[side],
+      remaining = t.rerollsLeft + t.driveRerolls,
       person = s.players.find((p) => p.side === side)!;
     return (
-      '<div class="team ' +
+      '<div aria-label="' + t.name + '" class="team ' +
       side +
       (actingSide(s) === side ? ' live' : '') +
       '"><img alt="" src="' +
@@ -542,25 +541,19 @@ function score(s: GameState) {
       '"><div><b>' +
       (side === 'home' ? 'You' : 'GPT v6') +
       '</b><small>' +
-      t.name.split(' ')[0] +
-      's · ' +
-      (t.rerollsLeft + t.driveRerolls) +
-      ' RR</small></div></div>'
+      remaining +
+      (remaining === 1 ? ' reroll' : ' rerolls') +
+      '</small></div></div>'
     );
   };
+  $('brand').textContent = 'Half ' + s.half + ' · Turn ' + Math.max(1, s.teams[s.active].turn) + '/' + s.format.turnsPerHalf;
   $('score').innerHTML =
     tile('home') +
     '<div class="numbers"><strong>' +
     a.score +
     ' <i>:</i> ' +
     b.score +
-    '</strong><small>H' +
-    s.half +
-    ' · T' +
-    Math.max(a.turn, b.turn, 1) +
-    '/' +
-    s.format.turnsPerHalf +
-    '</small></div>' +
+    '</strong></div>' +
     tile('away');
 }
 function choose(s: Square) {
@@ -721,32 +714,28 @@ function stop() {
 }
 
 function odds(card: Play) {
-  return (card.chance === null ? '' : '<strong>' + percentage(card.chance) + '</strong> ') + card.outcome;
+  return (card.chance === null ? '' : '<strong>' + percentage(card.chance) + '</strong> ') + card.outcome.replace('incl. RR', 'with rerolls');
+}
+function closeCoach() {
+  teaching = false;
+  lesson = undefined;
+  lastLesson = undefined;
+  render();
 }
 function advice(card: Play | undefined) {
   const el = $('advice');
   el.replaceChildren();
   if (!card || match.ui.confirmEnd) return;
-  const manual = !!match.aim;
+  if (!match.aim) {
+    el.innerHTML = '<div class="focus"><small>Coach preview</small><strong>' + card.title + '</strong><div>' + odds(card) + '</div></div>';
+    return;
+  }
   const cap = document.createElement('button');
   cap.className = 'readLesson';
   cap.setAttribute('aria-haspopup', 'dialog');
-  const label = card.title;
-  cap.innerHTML =
-    (!manual ? glyph('apprentice', 17) : '') +
-    '<span><b>' +
-    label +
-    '</b><small>' +
-    odds(card) +
-    '</small></span><em>' +
-    (manual ? 'Odds' : 'Why?') +
-    ' ›</em>';
+  cap.innerHTML = '<span><b>' + card.title + '</b><small>' + odds(card) + '</small></span><em>See odds ›</em>';
   cap.onclick = () => explain(card);
   el.append(cap);
-  if (!manual && card.actions.length) {
-    const b = button(el, 'Play it', () => play(card), 'playIt', 'play');
-    b.setAttribute('aria-description', 'Coach plays ' + card.title + ' until a decision or the end of this play.');
-  }
 }
 function explain(card: Play) {
   const box = dialog(card.title);
@@ -847,7 +836,7 @@ function describe(model: Model, p: Player | undefined) {
       p.ag +
       '+'
     );
-  return '<b>Your turn</b> · Tap a blue player to act.';
+  return '<div class="focus"><small>Your turn</small><strong>Tap a blue player</strong></div>';
 }
 function render() {
   const s = state(),
@@ -890,6 +879,11 @@ function render() {
   choices.replaceChildren();
   guide.replaceChildren();
   let preview: MovePreview | null = null;
+  const coaching = our && teaching && !aiming && !match.ui.confirmEnd && !!card;
+  const picking = our && !coaching && !aiming && !p && !s.prompt && !s.activation && !match.ui.confirmEnd &&
+    s.phase === 'turn' && legal.some((a) => a.type === 'activate');
+  document.querySelector('aside')!.classList.toggle('picking', picking);
+  document.querySelector('aside')!.classList.toggle('coaching', coaching);
   if (playback) {
     const { card, queue } = playback;
     guide.innerHTML = '<b>Coach · ' + card.title + '</b><br>' + odds(card) + ' at start';
@@ -936,7 +930,12 @@ function render() {
       'primary',
       paused ? 'play' : 'pause',
     );
-    button(choices, 'Match log', journal, '', 'log');
+  } else if (coaching) {
+    button(choices, 'Back', closeCoach, '', 'prev');
+    button(choices, 'Explain play', () => explain(card), '').setAttribute('aria-haspopup', 'dialog');
+    if (card.actions.length)
+      button(choices, 'Play it', () => play(card), 'primary', 'play')
+        .setAttribute('aria-description', 'Coach plays until the next decision or the end of this play.');
   } else if (actions.length) {
     preview = renderAim(actions, p, card!);
   } else {
@@ -995,7 +994,7 @@ function render() {
     if (!choices.children.length) {
       if (p && !s.prompt) button(choices, 'Deselect', clearChoice, 'quiet', 'cross');
       else if (!s.prompt && s.phase === 'turn' && legal.some((a) => a.type === 'activate'))
-        button(choices, 'Choose player', pickPlayer, 'primary', 'move');
+        button(choices, 'Player list', pickPlayer);
       else if (s.prompt?.kind === 'touchback') button(choices, 'Choose player', pickPlayer, 'primary', 'ball');
       else if (s.phase === 'kickoff')
         button(
@@ -1016,7 +1015,7 @@ function render() {
         );
     }
   }
-  if (real && !playback) {
+  if (real && !playback && !coaching) {
     const b = button(
       tools,
       'Undo',
@@ -1057,11 +1056,12 @@ function render() {
     } else if (!p || !our) button(tools, 'Team', roster, '', 'info');
   }
   choices.className = choices.children.length > 3 ? 'many' : '';
-  if (our && !actions.length && model.buttons.some((b) => b.icon === 'move')) choices.classList.add('verbs');
+  if (our && !coaching && !actions.length && model.buttons.some((b) => b.icon === 'move')) choices.classList.add('verbs');
   const lines = lastCall(i, 6);
   $('feed').innerHTML = lines.map((v) => '<div>' + v + '</div>').join('');
   const canWalk =
     our &&
+    !coaching &&
     !s.prompt &&
     !match.ui.targeting &&
     !!p &&
@@ -1073,8 +1073,8 @@ function render() {
     );
   frame = {
     s,
-    selected: p?.id ?? null,
-    highlights: model.highlights.filter((h) => h.kind !== 'pass' || match.throwing || !!playerAt(s, h.square)),
+    selected: coaching ? null : p?.id ?? null,
+    highlights: coaching ? [] : model.highlights.filter((h) => h.kind !== 'pass' || match.throwing || !!playerAt(s, h.square)),
     marks,
     run: drawing ? (playback?.card.run ?? card?.run ?? []) : [],
     preview,
@@ -1126,6 +1126,7 @@ stage.onpointerup = (e) => {
   const { source, x, y } = tap;
   tap = undefined;
   if (Math.hypot(e.clientX - x, e.clientY - y) > 16) return;
+  if (teaching && !match.aim) closeCoach();
   if (match.state.prompt?.kind === 'blockDie') {
     const index = dice?.dieAt(x, y);
     const choice = match.legal.find((a) => a.type === 'blockDie' && a.index === index);

@@ -388,3 +388,28 @@ stepping and a shortcut to the start of the latest GPT turn. Checked a
 125-action match at phone and desktop sizes in Chromium. Navigation left
 the serialized match unchanged. The full suite passed 154 tests.
 Next check the long scoring pass in the live tab. No bot change.
+
+### GPT v6 tie audit before v7
+
+At b554024 I observed gpt_v6@gpt-v6 with the shared eval against
+Planner, Gemini v3, v6 and Kip v15 (100 pairs per matchup, 16 jobs,
+all races, seeds 5000 to 5099). One v6 side per game. All 1200 pair
+margins matched the earlier runs with Kip's perspective reversed.
+
+The outer planner picked an activation 134245 times. A distinct legal
+offer tied the best raw score 51455 times (38.33%). For 32861 starts
+the chosen player, action and target had another top endpoint. In all
+30746 same-row cases it took the earliest letter. Of 4717 last-player
+pressure moves against a carrier, 1775 had another equally scored safe
+square on the same row at the same step count. This excludes ties
+inside special scoring routines, routes, prompts and end turns.
+
+First experiment to consider is defensive lane coverage among equally
+rated safe destinations. Test receivers separately. No v7 change yet.
+
+### Apprentice focus preview
+
+Decision 0031 separates normal play from preview, names the match log
+and makes rerolls explicit. Checked preview, Back, Explain play, player
+list and Play it at four viewport sizes in Chromium. All 154 tests and
+typecheck passed. This pass is local pending Wayne's feedback.
