@@ -95,6 +95,8 @@ it('prices a selected route independently of the suggested scoring play', () => 
     { type: 'moveTo', square: { x: 11, y: 1 } },
   ];
   const card = suggestion(m, aim);
+  const closed = describePlay(botView(m.state), undefined, [], aim);
+  expect(closed).toEqual(card);
   expect(card.actions).toEqual(aim);
   expect(card.chance).toEqual(1);
   expect(card.run).toHaveLength(0);

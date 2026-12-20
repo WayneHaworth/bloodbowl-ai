@@ -5,7 +5,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 const out = path.resolve('dist/touch');
 const root = path.resolve('src/game/touch');
-const names = ['tabletop', 'broadcast', 'commander', 'thumb', 'apprentice'];
+const retired = ['tabletop', 'broadcast', 'commander', 'thumb'];
 await build({
   configFile: false,
   root,
@@ -25,15 +25,22 @@ await build({
 for (const lib of ['three', 'cannon-es']) {
   fs.copyFileSync(path.join('node_modules', lib, 'LICENSE'), path.join(out, lib + '-LICENSE.txt'));
 }
-const page = fs
-  .readFileSync(out + '/index.html', 'utf8')
-  .replaceAll('"./assets/', '"../assets/')
-  .replace('<body>', '<body data-base="../">');
-for (const name of names) {
+const page = fs.readFileSync(out + '/index.html', 'utf8').replaceAll('"./assets/', '"../assets/');
+fs.mkdirSync(out + '/apprentice', { recursive: true });
+fs.writeFileSync(out + '/apprentice/index.html', page);
+for (const name of retired) {
   fs.mkdirSync(out + '/' + name, { recursive: true });
-  fs.writeFileSync(out + '/' + name + '/index.html', page);
+  fs.writeFileSync(out + '/' + name + '/index.html', redirect('../apprentice/'));
 }
-fs.writeFileSync(
-  out + '/index.html',
-  '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="0;url=./tabletop/"><title>Sevens Match Lab</title></head><body style="background:#191512"><a style="color:white" href="./tabletop/">Play against GPT v6</a></body></html>\n',
-);
+fs.writeFileSync(out + '/index.html', redirect('./apprentice/'));
+function redirect(href) {
+  return (
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Apprentice</title>' +
+    '<meta http-equiv="refresh" content="0;url=' +
+    href +
+    '"></head><body>' +
+    '<a href="' +
+    href +
+    '">Play Apprentice against GPT v6</a></body></html>\n'
+  );
+}

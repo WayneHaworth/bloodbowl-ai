@@ -1,3 +1,4 @@
+import { address } from './grid.ts';
 import {
   blitzCost,
   blockOdds,
@@ -34,7 +35,7 @@ export function percentage(n: number) {
   if (n > 0.9999) return '>99.99%';
   return Number((100 * n).toFixed(n < 0.01 || n > 0.99 ? 2 : 1)) + '%';
 }
-export const address = (s: Square) => String.fromCharCode(65 + s.y) + (s.x + 1);
+
 const label = (p: Player) => p.position.split(' ').at(-1) + ' #' + p.id.slice(1);
 const moves = (points: Square[]): Action[] => points.map((square) => ({ type: 'moveTo', square }));
 const verb = { move: 'Move', secure: 'Secure', pass: 'Pass', handoff: 'Hand off', block: 'Block', blitz: 'Blitz' };
@@ -141,7 +142,12 @@ function sequence(v: BotView, p: Player, steps: RollStep[]): Stage {
 }
 
 // Freeze the exact actions being shown. A manual aim always takes precedence.
-export function describePlay(v: BotView, tip: Tip, events: readonly GameEvent[], aim: Action[] = []): Play {
+export function describePlay(
+  v: BotView,
+  tip: Tip = { title: '', text: '', marks: [] },
+  events: readonly GameEvent[],
+  aim: Action[] = [],
+): Play {
   const manual = aim.length > 0;
   const action = manual ? aim[0] : tip.action;
   const card: Play = {

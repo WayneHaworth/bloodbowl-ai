@@ -1,15 +1,12 @@
 import {
   actingSide,
-  ballSquare,
   botView,
   effMa,
   effAv,
   playerAt,
   player,
   onPitch,
-  sameSquare,
   testTarget,
-  sq,
   type Square,
   type Player,
   type GameState,
@@ -17,70 +14,29 @@ import {
 } from '../../engine/index.ts';
 import { buildModel, CLEAR, type Button, type Model } from '../controls.ts';
 import { icon } from '../icons.ts';
-import { formatEvent, bannerFor, faceName } from '../log.ts';
+import { pending, results } from './results.ts';
+import { formatEvent, bannerFor } from '../log.ts';
 import { movePreview, blockPreview, SKILL_HELP, ROLL_NAME, type MovePreview } from '../preview.ts';
-import { address, describePlay, percentage, playStep, type Play } from './coach.ts';
+import { address } from './grid.ts';
+import { describePlay, percentage, playStep, type Play } from './coach.ts';
 import { advise, question, type Tip } from '../coaching/guide.ts';
 import { createMatch, Match, ready, equal, type Team, type Saved } from './match.ts';
-import {
-  $,
-  cursor,
-  field,
-  hit,
-  image,
-  modes,
-  name,
-  offset,
-  paint,
-  piece,
-  reduced,
-  role,
-  wide,
-  type Frame,
-  type Mode,
-  type Layer,
-} from './pitch.ts';
+import { $, hit, highlight, reduced, image, name, paint, role, wide, type Frame } from './pitch.ts';
 
-const designs = {
-  tabletop: [
-    'Tabletop',
-    'Lift and place painted figures. Watch the dice tumble.',
-    'M3 7l9-5 9 5-9 5zM3 12l9 5 9-5M3 17l9 5 9-5',
-  ],
-  broadcast: [
-    'Broadcast',
-    'Follow the play with a TV camera and instant replay.',
-    'M3 6h18v14H3zM8 2l4 4 4-4M10 10v6l5-3z',
-  ],
-  commander: [
-    'Commander',
-    'Map tackle zones, possible threats and move odds.',
-    'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18',
-  ],
-  thumb: [
-    'One hand',
-    'Aim from the bottom of the screen with a thumb pad.',
-    'M8 13V4a2 2 0 014 0v7-2a2 2 0 014 0v2a2 2 0 014 1v4l-3 6H9l-6-8q0-3 3-2l2 1',
-  ],
-  apprentice: [
-    'Apprentice',
-    'See the odds. Tap Why? to learn or Play it to watch.',
-    'M2 8l10-5 10 5-10 5zM6 11v6q6 5 12 0v-6M22 8v7',
-  ],
-};
 const symbols: Record<string, string> = {
+  apprentice: 'M2 8l10-5 10 5-10 5zM6 11v6q6 5 12 0v-6M22 8v7',
+  buzz: 'M8 13V4a2 2 0 014 0v7-2a2 2 0 014 0v2a2 2 0 014 1v4l-3 6H9l-6-8q0-3 3-2l2 1',
+  formation: 'M3 7l9-5 9 5-9 5zM3 12l9 5 9-5M3 17l9 5 9-5',
   log: 'M5 5h15M5 12h15M5 19h10',
   menu: 'M3 6h18M3 12h18M3 18h18M8 4v4m8 2v4M9 16v4',
-  down: 'M6 9l6 6 6-6',
   prev: 'M15 6l-6 6 6 6',
-  next: 'M9 6l6 6-6 6',
   play: 'M6 4l13 8-13 8Z',
   pause: 'M8 5v14M16 5v14',
   rewind: 'M3 10a9 9 0 113 9M3 3v7h7M11 9l5 3-5 3z',
   info: 'M12 11v5M12 7v.5M12 2a10 10 0 100 20 10 10 0 100-20',
 };
 function glyph(k: string, size = 20) {
-  const path = symbols[k] ?? designs[k as Mode]?.[2];
+  const path = symbols[k];
   return path
     ? '<svg aria-hidden="true" width="' +
         size +
@@ -92,9 +48,6 @@ function glyph(k: string, size = 20) {
     : icon(k, size);
 }
 const key = 'sevens.live.v1';
-const base = new URL(document.body.dataset.base ?? './', location.href);
-const modeFromUrl = () => modes.find((k) => location.pathname.endsWith('/' + k + '/')) ?? 'tabletop';
-let mode: Mode = modeFromUrl();
 let canSave = true;
 function read(k: string) {
   try {
@@ -111,7 +64,9 @@ function write(k: string, v: string) {
     canSave = false;
   }
 }
+let newDrive = false;
 function fresh(team: Team = 'human', manual = false) {
+  newDrive = true;
   return createMatch(team, crypto.getRandomValues(new Uint32Array(1))[0]!, manual);
 }
 function restore() {
@@ -132,22 +87,22 @@ function save() {
     snapshot = json;
   }
 }
-let layer: Layer = 'Odds',
-  teaching = true,
-  pointer = ballSquare(match.state) ?? sq(0, 0);
-let paused = false,
+let teaching = false,
+  paused = false,
   rematch: Team = 'human',
   replay = -1,
   manual = false;
-let follow = true,
-  delay = Number(read(key + '.pace') ?? 280),
+let delay = Number(read(key + '.pace') ?? 280),
   vibration = read(key + '.buzz') !== 'off';
 let timer = 0,
   flashTimer = 0,
   rollTimer = 0;
+let rolling = false;
+let rollId = 0;
+let dice: typeof import('./cast.ts') | undefined;
+let use3d = true;
+
 let frame: Frame | undefined, lesson: Tip | undefined, lastLesson: GameState | undefined;
-let thrower: typeof import('./cast.ts') | undefined;
-let failedWebGL = false;
 let lastPlay = '';
 const sheet = $<HTMLDialogElement>('sheet');
 const contents = sheet.querySelector('section')!;
@@ -162,8 +117,7 @@ function button(parent: HTMLElement, label: string, click: () => void, cls = '',
   b.className = cls;
   b.setAttribute('aria-label', label);
   b.innerHTML =
-    (symbol ? glyph(symbol, 18) : '') +
-    (cls.includes('iconOnly') ? '' : '<span>' + label + (sub ? '<small>' + sub + '</small>' : '') + '</span>');
+    (symbol ? glyph(symbol, 18) : '') + '<span>' + label + (sub ? '<small>' + sub + '</small>' : '') + '</span>';
   b.onclick = () => {
     haptic();
     click();
@@ -179,8 +133,71 @@ function toast(msg: string, ms = 2300) {
 }
 function hideEffects() {
   $('flash').classList.remove('show');
+  clearRolls();
+}
+function clearRolls() {
+  ++rollId;
+  clearTimeout(rollTimer);
+  rolling = false;
+  dice?.stop();
   $('rolls').replaceChildren();
-  thrower?.stop();
+}
+
+function showOpening() {
+  if (newDrive) showResults(1);
+  else showResults(match.session.cursor, match.session.cursor, true);
+  newDrive = false;
+}
+
+function showResults(from: number, to = match.session.cursor, still = false) {
+  const session = match.session;
+  const queue = still ? pending(session) : results(session, from, to);
+  const prompt = session.states[to]!.prompt;
+  const pinned = prompt && ['reroll', 'blockReroll', 'blockDie'].includes(prompt.kind);
+  // Declining a block reroll keeps the very same physical dice on the pitch.
+  if (!still && !queue.length && prompt?.kind === 'blockDie' && session.states[to - 1]?.prompt?.kind === 'blockReroll')
+    return;
+  clearRolls();
+  if (!queue.length) return;
+  const id = rollId;
+  const el = $('rolls');
+  const quick = !match.mine && delay < 100 && replay < 0;
+  rolling = true;
+  async function next() {
+    const entry = queue.shift()!;
+    const { state, roll, html } = entry;
+    dice?.stop();
+    const nearBottom = roll && (wide ? roll.at.y >= state.format.width / 2 : roll.at.x < state.format.length / 2);
+    el.classList.toggle('above', !!nearBottom && !$('flash').classList.contains('show'));
+    const duration = still || reduced.matches ? 0 : quick ? 320 : 640;
+    let flight = 0;
+    if (roll && use3d) {
+      el.textContent = typeof roll.faces[0] === 'string' ? 'Block' : roll.caption.split(' · ')[0]!;
+      try {
+        dice ??= await import('./cast.ts');
+        if (id !== rollId) return;
+        dice.show(state, roll, to + queue.length, duration);
+        flight = duration;
+      } catch {
+        if (id !== rollId) return;
+        use3d = false;
+        dice?.stop();
+      }
+    }
+    if (id !== rollId) return;
+    rollTimer = window.setTimeout(() => {
+      el.innerHTML = html;
+      const hold = quick ? 540 : 1270;
+      if (queue.length) {
+        rollTimer = window.setTimeout(next, hold);
+        return;
+      }
+      rolling = false;
+      if (!pinned) rollTimer = window.setTimeout(clearRolls, 2700);
+      schedule(hold);
+    }, flight);
+  }
+  void next();
 }
 function dialog(title: string) {
   if (playback) {
@@ -203,31 +220,7 @@ sheet.onclick = (e) => {
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) sheet.close();
   }
 };
-function switcher() {
-  const box = dialog('Switch view');
-  box.innerHTML = '<p>Same match, same decision. Pick a different way to play.</p>';
-  modes.forEach((k) => {
-    const b = button(
-      box,
-      designs[k][0]!,
-      () => {
-        if (k !== mode) {
-          mode = k;
-          if (document.body.dataset.base) history.replaceState(null, '', new URL(k + '/', base));
-          hideEffects();
-          centrePointer();
-          resetDrag();
-        }
-        sheet.close();
-      },
-      'row' + (k === mode ? ' current' : ''),
-      k,
-      designs[k][1]!,
-    );
-    b.setAttribute('aria-pressed', String(k === mode));
-  });
-}
-$('modes').onclick = switcher;
+$('brand').innerHTML = glyph('apprentice') + '<b>Apprentice</b>';
 $('menu').innerHTML = glyph('menu');
 $('journal').innerHTML = glyph('log');
 $('journal').onclick = () => journal();
@@ -273,7 +266,7 @@ function options() {
       options();
     },
     'row',
-    'thumb',
+    'buzz',
     'Where supported by your browser',
   );
   button(box, 'Teams and skills', () => roster(), 'row', 'info');
@@ -281,9 +274,7 @@ function options() {
   button(box, 'New match', () => newDialog(), 'row', 'play', 'Choose humans or orcs and set up your team');
   box.insertAdjacentHTML(
     'beforeend',
-    '<footer><a href="' +
-      new URL('drills/', base).href +
-      '">Original five drills</a> · <a href="https://github.com/WayneHaworth/sevens-touch-lab">GitHub</a><br>Unofficial, non-commercial fan project.</footer>',
+    '<footer><a href="https://github.com/WayneHaworth/sevens-touch-lab">GitHub</a><br>Unofficial, non-commercial fan project.</footer>',
   );
 }
 function newDialog() {
@@ -308,7 +299,7 @@ function newDialog() {
       newDialog();
     },
     'row',
-    'tabletop',
+    'formation',
     manual ? 'Tap to switch to automatic setup' : 'Tap to arrange your first formation manually',
   );
   button(box, 'Save replay', download, 'row', 'rewind');
@@ -317,15 +308,17 @@ function newDialog() {
     'Start match',
     () => {
       match = fresh(rematch, manual);
+      teaching = false;
       paused = false;
       replay = -1;
       lesson = undefined;
       lastLesson = undefined;
       lastPlay = '';
       hideEffects();
-      centrePointer();
       save();
       sheet.close();
+      render();
+      showOpening();
     },
     'primary',
     'play',
@@ -416,38 +409,47 @@ function startReplay() {
   hideEffects();
   replay = Math.max(0, match.session.cursor - 10);
   render();
+  showResults(replay, replay);
   schedule();
 }
 function endReplay() {
   replay = -1;
   render();
+  showResults(match.session.cursor, match.session.cursor, true);
   schedule();
 }
-function schedule() {
+function schedule(minimum = 0) {
   clearTimeout(timer);
-  if (sheet.open || document.hidden) return;
+  if (sheet.open || document.hidden || rolling) return;
   if (playback) {
-    timer = window.setTimeout(advance, 260);
+    timer = window.setTimeout(advance, Math.max(minimum, 260));
     return;
   }
   if (replay >= 0) {
-    timer = window.setTimeout(() => {
-      if (replay >= match.session.cursor) {
-        endReplay();
-        return;
-      }
-      replay++;
-      render();
-      schedule();
-    }, 540);
+    timer = window.setTimeout(
+      () => {
+        if (replay >= match.session.cursor) {
+          endReplay();
+          return;
+        }
+        replay++;
+        render();
+        showResults(replay, replay);
+        schedule();
+      },
+      Math.max(540, minimum),
+    );
     return;
   }
   if (paused || !ready(match.state)) return;
-  timer = window.setTimeout(() => {
-    const before = match.session.states.length;
-    match.botStep();
-    changed(before);
-  }, delay);
+  timer = window.setTimeout(
+    () => {
+      const before = match.session.states.length;
+      match.botStep();
+      changed(before);
+    },
+    Math.max(minimum, delay),
+  );
 }
 document.addEventListener('visibilitychange', () => schedule());
 function act(actions: Action[]) {
@@ -468,41 +470,18 @@ function changed(before: number) {
     toast('<b>' + banner.title + '</b> ' + banner.body, 3000);
     haptic(30);
   }
-  const die = es.filter((e) => e.type === 'blockDice' || e.type === 'roll').at(-1);
-  if (die) {
-    clearTimeout(rollTimer);
-    $('rolls').innerHTML =
-      die.type === 'blockDice'
-        ? die.dice.map(faceName).join(' · ')
-        : die.what + ' ' + die.dice.join(' + ') + (die.success === false ? ' ×' : die.success ? ' ✓' : '');
-    rollTimer = window.setTimeout(() => $('rolls').replaceChildren(), 2100);
-    if (mode === 'tabletop' && !failedWebGL && !reduced.matches) {
-      const ticket = session.cursor;
-      void import('./cast.ts')
-        .then((c) => {
-          thrower = c;
-          if (mode === 'tabletop' && session === match.session && ticket === session.cursor && replay < 0)
-            c.show(session, before);
-        })
-        .catch(() => {
-          failedWebGL = true;
-          thrower?.stop();
-        });
-    }
+  showResults(before);
+  if (!match.mine) {
+    teaching = false;
+    lesson = undefined;
+    lastLesson = undefined;
   }
-  if (!match.mine) lesson = undefined;
 
   lastPlay =
     session.states[before - 1]!.active === 'away' && match.state.activation ? (match.opponent.explain?.() ?? '') : '';
-  centrePointer();
   save();
   render();
   schedule();
-}
-function centrePointer() {
-  const s = match.state;
-  pointer =
-    match.aim ?? selected()?.pos ?? ballSquare(s) ?? s.players.find((p) => p.pos && p.side === 'home')?.pos ?? sq(0, 0);
 }
 
 function score(s: GameState) {
@@ -541,28 +520,19 @@ function score(s: GameState) {
     '</small></div>' +
     tile('away');
 }
-function choose(s: Square, drop = false) {
+function choose(s: Square) {
   if (!playable()) return;
   const target = playerAt(match.state, s);
-  if (!drop && match.isAim(s)) {
+  if (match.isAim(s)) {
     act(match.actions());
     return;
   }
+  if (!match.state.prompt && !rolling) clearRolls();
   const pick = match.pick(s);
-  pointer = s;
   if (pick.actions?.length) {
     if (pick.actions[0]?.type === 'setupPlace') {
       act(pick.actions);
       return;
-    }
-    const p = selected();
-    if (drop && p && pick.actions.at(-1)?.type === 'moveTo') {
-      const route = movePreview(match.state, p, s);
-      if (route && !route.rolls.length && match.state.activation?.kind !== 'secure') {
-        haptic(17);
-        act(pick.actions);
-        return;
-      }
     }
     match.aim = s;
   } else if (
@@ -607,7 +577,7 @@ function makeButton(b: Button, parent: HTMLElement) {
     parent,
     label,
     pick,
-    (b.tone ?? '') + (mode === 'apprentice' && teaching && a && equal(a, lesson?.action) ? ' suggested' : ''),
+    (b.tone ?? '') + (teaching && a && equal(a, lesson?.action) ? ' suggested' : ''),
     b.icon ?? '',
     detail,
   );
@@ -678,7 +648,7 @@ function renderAim(actions: Action[], p: Player | undefined, card: Play) {
 let playback: { card: Play; queue: Action[]; origin: number } | undefined;
 function play(card: Play) {
   if (!playable() || !card.actions.length) return;
-  resetDrag();
+  tap = undefined;
   const aside = document.querySelector('aside')!;
   aside.style.minHeight = aside.offsetHeight + 'px';
   playback = { card, queue: card.actions.slice(), origin: match.session.states.length };
@@ -713,30 +683,23 @@ function advice(card: Play | undefined) {
   const el = $('advice');
   el.replaceChildren();
   if (!card || match.ui.confirmEnd) return;
-  const apprentice = mode === 'apprentice';
   const manual = !!match.aim;
-  const hidden = apprentice && !teaching && !manual;
   const cap = document.createElement('button');
   cap.className = 'readLesson';
   cap.setAttribute('aria-haspopup', 'dialog');
-  const label = hidden ? 'Hint hidden' : card.title;
+  const label = card.title;
   cap.innerHTML =
-    (!manual && !hidden ? glyph('apprentice', 17) : '') +
+    (!manual ? glyph('apprentice', 17) : '') +
     '<span><b>' +
     label +
     '</b><small>' +
     odds(card) +
     '</small></span><em>' +
-    (hidden ? 'Reveal' : manual ? 'Odds' : 'Why?') +
+    (manual ? 'Odds' : 'Why?') +
     ' ›</em>';
-  cap.onclick = () => {
-    if (hidden) {
-      teaching = true;
-      render();
-    } else explain(card);
-  };
+  cap.onclick = () => explain(card);
   el.append(cap);
-  if (!hidden && !manual && card.actions.length) {
+  if (!manual && card.actions.length) {
     const b = button(el, 'Play it', () => play(card), 'playIt', 'play');
     b.setAttribute('aria-description', 'Coach plays ' + card.title + ' until a decision or the end of this play.');
   }
@@ -786,7 +749,7 @@ function explain(card: Play) {
     );
   }
   button(box, 'Back to pitch', () => sheet.close(), 'row', 'prev');
-  if (mode === 'apprentice' && !manual)
+  if (!manual)
     button(
       box,
       'Hide suggestions',
@@ -799,71 +762,11 @@ function explain(card: Play) {
       question(botView(match.state)),
     );
 }
-function extras(s: GameState, i: number) {
-  const el = $('extra');
-  el.replaceChildren();
-  if (mode === 'commander') {
-    for (const k of ['Zones', 'Reach', 'Odds', 'Off'] as const)
-      button(
-        el,
-        k,
-        () => {
-          layer = k;
-          render();
-          toast(
-            {
-              Zones: 'Number of opposing tackle zones',
-              Reach: 'Possible next-turn threats, ignoring dodges',
-              Odds: 'Select a player for move success percentages',
-              Off: 'Overlays hidden',
-            }[k],
-          );
-        },
-        layer === k ? 'current' : '',
-      );
-  }
-  if (mode === 'broadcast') {
-    const who =
-      s.players.find((p) => p.id === (s.activation?.playerId ?? s.ball.carrier)) ??
-      s.players.find((p) => p.side === s.active)!;
-    el.innerHTML =
-      '<img src="' +
-      image(s, who) +
-      '" alt=""><div><b>' +
-      (replay >= 0 ? 'REPLAY' : 'LIVE') +
-      ' · ' +
-      name(who) +
-      '</b><span>' +
-      (lastCall(i)[0] ?? 'The teams take the field') +
-      '</span></div>';
-    if (replay < 0)
-      button(el, follow ? 'Full pitch' : 'Follow', () => {
-        follow = !follow;
-        render();
-      });
-  }
-  if (mode === 'thumb' && playable()) {
-    button(el, 'Previous player', () => cycle(-1), 'iconOnly', 'prev');
-    const p = playerAt(s, pointer);
-    button(el, (p ? name(p) : address(pointer)) + ' · Pick', () => choose(pointer), 'current');
-    button(el, 'Next player', () => cycle(1), 'iconOnly', 'next');
-  }
-}
-function cycle(dir: number) {
-  const s = match.state;
-  const ids = new Set(
-    match.legal.flatMap((a) => (a.type === 'activate' || a.type === 'touchbackGive' ? [a.playerId] : [])),
-  );
-  const ps = s.players.filter((p) => p.pos && (ids.size ? ids.has(p.id) : true));
-  if (!ps.length) return;
-  const idx = ps.findIndex((p) => sameSquare(pointer, p.pos!));
-  pointer = ps[idx < 0 ? 0 : (idx + dir + ps.length) % ps.length]!.pos!;
-  render();
-}
 function describe(model: Model, p: Player | undefined) {
   const s = match.state,
     act = s.activation;
-  if (s.prompt?.kind === 'blockDie') return model.hint + ' Tap a die to choose.';
+  if (s.prompt?.kind === 'blockDie')
+    return model.hint + (use3d ? ' Tap a settled die or a result below.' : ' Pick a result below.');
   if (match.ui.targeting === 'blitz') return 'Tap an opponent to declare your blitz.';
   if (s.prompt || match.ui.confirmEnd || match.ui.targeting) return model.hint;
   if (s.phase === 'setup')
@@ -875,21 +778,30 @@ function describe(model: Model, p: Player | undefined) {
     const verb =
       act.kind === 'blitz' && act.blitzTarget && !act.blocked ? 'Blitz #' + act.blitzTarget.slice(1) : act.kind;
     const left = act.maLeft + ' moves + ' + act.rushesLeft + ' rushes';
-    return '<b>' + name(p) + '</b> · ' + verb + ' · ' + left + (match.throwing ? ' · Aim throw' : '');
+    return (
+      '<b>' +
+      name(p) +
+      (p.pos ? ' at ' + address(p.pos) : '') +
+      '</b> · ' +
+      verb +
+      ' · ' +
+      left +
+      (match.throwing ? ' · Aim throw' : '')
+    );
   }
   if (!p && !match.legal.some((a) => a.type === 'activate')) return 'Everyone has acted. End your turn.';
-  if (p) return '<b>' + name(p) + '</b> · MA ' + effMa(p) + ' · ST ' + p.st + ' · AG ' + p.ag + '+';
-  if (mode === 'thumb') return '<b>Your turn</b> · Use the arrows to cycle players.';
-  if (mode === 'tabletop') return '<b>Your turn</b> · Lift a blue figure or tap to select.';
-  if (mode === 'commander')
+  if (p)
     return (
-      '<b>Select a unit</b> · ' +
-      {
-        Zones: 'Red shows enemy zones',
-        Reach: 'Red shows possible threats',
-        Odds: 'Preview move percentages',
-        Off: 'Map layers off',
-      }[layer]
+      '<b>' +
+      name(p) +
+      (p.pos ? ' at ' + address(p.pos) : '') +
+      '</b> · MA ' +
+      effMa(p) +
+      ' · ST ' +
+      p.st +
+      ' · AG ' +
+      p.ag +
+      '+'
     );
   return '<b>Your turn</b> · Tap a blue player to act.';
 }
@@ -902,9 +814,6 @@ function render() {
   const i = real ? match.session.cursor : replay;
   const p = real ? selected() : undefined;
   if (!playback) document.querySelector('aside')!.style.minHeight = '';
-  document.body.className = mode;
-  document.title = designs[mode][0] + ' | Sevens Match Lab';
-  $('modes').innerHTML = glyph(mode) + '<b>' + designs[mode][0] + '</b>' + glyph('down', 17);
   score(s);
   const model: Model = our
     ? buildModel(s, legal, match.ui, {
@@ -916,19 +825,18 @@ function render() {
         },
       })
     : { hint: '', buttons: [], pickable: [], highlights: [] };
-  if (our && s !== lastLesson) {
+  if (our && teaching && s !== lastLesson) {
     lesson = advise(botView(s), legal, lesson?.line);
     lastLesson = s;
   }
 
   const actions = our ? match.actions() : [];
   const aiming = actions.length > 0;
-  const card = our && lesson ? describePlay(botView(s), lesson, match.session.events[i]!, actions) : undefined;
-  const drawing =
-    (mode === 'apprentice' ? teaching : !!(playback || card?.run.length)) &&
-    !aiming &&
-    !match.ui.confirmEnd &&
-    (our || !!playback);
+  const card =
+    our && (aiming || teaching)
+      ? describePlay(botView(s), teaching ? lesson : undefined, match.session.events[i]!, actions)
+      : undefined;
+  const drawing = teaching && !aiming && !match.ui.confirmEnd && (our || !!playback);
   const marks = drawing ? (lesson?.marks ?? []) : [];
   advice(card);
   const tools = $('tools'),
@@ -937,8 +845,6 @@ function render() {
   tools.replaceChildren();
   choices.replaceChildren();
   guide.replaceChildren();
-  $('pad').hidden = mode !== 'thumb' || !our;
-  extras(s, i);
   let preview: MovePreview | null = null;
   if (playback) {
     const { card, queue } = playback;
@@ -1073,7 +979,6 @@ function render() {
           lesson = undefined;
           lastLesson = undefined;
           hideEffects();
-          centrePointer();
         }
         render();
       },
@@ -1082,53 +987,49 @@ function render() {
     );
     b.disabled = !our || (!match.aim && !match.ui.confirmEnd && !match.ui.selected && !match.checkpoints.length);
     if (p && our) button(tools, 'Stats', () => details(p), '', 'info');
-    if (mode === 'broadcast') button(tools, 'Replay', startReplay, '', 'rewind');
-    else if (mode === 'apprentice' && our && card)
-      button(
+    if (our && !aiming && !match.ui.confirmEnd) {
+      const toggle = button(
         tools,
-        teaching ? 'Hide' : 'Show',
+        teaching ? 'Close coach' : 'Coach',
         () => {
           teaching = !teaching;
+          if (!teaching) {
+            lesson = undefined;
+            lastLesson = undefined;
+          }
           render();
         },
         '',
         'hint',
       );
-    else if (!p || !our) button(tools, 'Team', roster, '', 'info');
+      toggle.setAttribute('aria-controls', 'advice');
+      toggle.setAttribute('aria-expanded', String(teaching));
+    } else if (!p || !our) button(tools, 'Team', roster, '', 'info');
   }
   choices.className = choices.children.length > 3 ? 'many' : '';
   if (our && !actions.length && model.buttons.some((b) => b.icon === 'move')) choices.classList.add('verbs');
   const lines = lastCall(i, 6);
   $('feed').innerHTML = lines.map((v) => '<div>' + v + '</div>').join('');
-  const current = s.activation?.playerId;
-  const centre = current ? s.players.find((q) => q.id === current)?.pos : undefined;
-  const focus = centre ?? ballSquare(s);
   const canWalk =
     our &&
     !s.prompt &&
     !match.ui.targeting &&
     !!p &&
     legal.some((a) => a.type === 'moveTo' || (a.type === 'activate' && a.playerId === p.id && a.kind === 'move'));
-  if (canWalk && !aiming && (mode !== 'commander' || layer === 'Odds'))
+  if (canWalk && !aiming)
     guide.insertAdjacentHTML(
       'beforeend',
-      '<span class="legend">● 100% · Numbers show move % before team rerolls</span>',
+      '<span class="legend">● 100% · Chance to reach each square (%) before team rerolls</span>',
     );
   frame = {
     s,
-    mode,
     selected: p?.id ?? null,
     highlights: model.highlights.filter((h) => h.kind !== 'pass' || match.throwing || !!playerAt(s, h.square)),
-    layer,
     marks,
     run: drawing ? (playback?.card.run ?? card?.run ?? []) : [],
     preview,
     aim: our ? match.aim : null,
-    pointer: mode === 'thumb' && our ? pointer : null,
     canWalk,
-    focus,
-    zoom: follow && !reduced.matches && !our && !playback,
-    active: our,
   };
   paint(frame);
   save();
@@ -1155,16 +1056,7 @@ function pickPlayer() {
   }
 }
 
-type Grip = { id: number; x: number; y: number; source: Square; player?: Player | undefined; dragging: boolean };
-let grip: Grip | undefined;
-function resetDrag() {
-  if (grip?.player) {
-    const node = piece(grip.player.id);
-    node?.classList.remove('lifted');
-    if (node) node.style.translate = '';
-  }
-  grip = undefined;
-}
+let tap: { id: number; x: number; y: number; source: Square } | undefined;
 const stage = $('stage');
 stage.onpointerdown = (e) => {
   if (!playable() || e.button !== 0 || !e.isPrimary) return;
@@ -1176,119 +1068,60 @@ stage.onpointerdown = (e) => {
     (!match.selected && !state.prompt) || !!match.ui.targeting || state.prompt?.kind === 'touchback',
   );
   if (!source) return;
-  const p = playerAt(state, source);
-  const movable =
-    mode === 'tabletop' &&
-    p &&
-    p.side === 'home' &&
-    !state.prompt &&
-    !match.ui.targeting &&
-    (match.legal.some(
-      (a) =>
-        (a.type === 'activate' && a.playerId === p.id && a.kind === 'move') ||
-        (a.type === 'setupPlace' && a.playerId === p.id),
-    ) ||
-      state.activation?.playerId === p.id);
-  grip = { id: e.pointerId, x: e.clientX, y: e.clientY, source, player: movable ? p : undefined, dragging: false };
+  tap = { id: e.pointerId, x: e.clientX, y: e.clientY, source };
   stage.setPointerCapture(e.pointerId);
-  if (grip.player) piece(grip.player.id).classList.add('lifted');
-};
-stage.onpointermove = (e) => {
-  if (!grip?.player || e.pointerId !== grip.id) return;
-  const dx = e.clientX - grip.x,
-    dy = e.clientY - grip.y;
-  if (!grip.dragging && Math.hypot(dx, dy) > 6) {
-    grip.dragging = true;
-    haptic();
-    // Keep the same pixel-to-square transform until release.
-    if (!match.state.activation && frame) {
-      paint({ ...frame, selected: grip.player.id, canWalk: match.state.phase === 'turn', aim: null, preview: null });
-    }
-  }
-  if (!grip.dragging) return;
-  const node = piece(grip.player.id);
-  node.classList.add('lifted');
-  node.style.translate = dx + 'px ' + dy + 'px';
-  cursor(hit(e.clientX, e.clientY, match.state, false));
 };
 stage.onpointerup = (e) => {
-  if (!grip || e.pointerId !== grip.id) return;
-  const target = grip.dragging ? hit(e.clientX, e.clientY, match.state, false) : grip.source;
-  const moved = grip.dragging;
-  const far = Math.hypot(e.clientX - grip.x, e.clientY - grip.y) > 16;
-  const dragged = grip.player;
-  resetDrag();
-  cursor(null);
-  if (target && moved && dragged && !match.state.activation) {
-    match.ui = { selected: dragged.id, targeting: null };
-    match.aim = null;
+  if (!tap || e.pointerId !== tap.id) return;
+  const { source, x, y } = tap;
+  tap = undefined;
+  if (Math.hypot(e.clientX - x, e.clientY - y) > 16) return;
+  if (match.state.prompt?.kind === 'blockDie') {
+    const index = dice?.dieAt(x, y);
+    const choice = match.legal.find((a) => a.type === 'blockDie' && a.index === index);
+    if (choice && !rolling) {
+      haptic();
+      act([choice]);
+    }
+    return;
   }
-  if (target && (moved || !far)) choose(target, moved);
-  else render();
+  choose(source);
 };
+stage.onpointermove = (e) => {
+  if (e.pointerType === 'mouse' && frame) highlight(hit(e.clientX, e.clientY, frame.s, false));
+};
+stage.onpointerleave = () => highlight(null);
 stage.onpointercancel = () => {
-  resetDrag();
-  render();
-};
-const pad = $('pad');
-let finger: { x: number; y: number; point: Square; drag: boolean } | null = null;
-pad.onpointerdown = (e) => {
-  if (!playable() || !e.isPrimary) return;
-  pad.setPointerCapture(e.pointerId);
-  finger = { x: e.clientX, y: e.clientY, point: pointer, drag: false };
-};
-pad.onpointermove = (e) => {
-  if (!finger || !e.isPrimary) return;
-  const dx = e.clientX - finger.x,
-    dy = e.clientY - finger.y;
-  if (Math.hypot(dx, dy) > 5) finger.drag = true;
-  if (!finger.drag) return;
-  const next = offset(finger.point, Math.round(dx / 17), Math.round(dy / 9));
-  if (!sameSquare(next, pointer)) {
-    pointer = next;
-    cursor(next);
-    haptic(5);
-    const target = playerAt(match.state, next);
-    const label = target ? name(target) : address(next);
-    const b = $('extra').querySelector('button.current span');
-    if (b) b.textContent = label + ' · Pick';
-  }
-};
-pad.onpointerup = (e) => {
-  if (!e.isPrimary) return;
-  if (finger && !finger.drag) choose(pointer);
-  finger = null;
-};
-pad.onpointercancel = () => {
-  finger = null;
+  tap = undefined;
 };
 window.addEventListener('blur', () => {
-  resetDrag();
-  finger = null;
+  tap = undefined;
 });
 window.addEventListener('storage', (e) => {
   if (e.key !== key || !e.newValue || e.newValue === snapshot) return;
   clearTimeout(timer);
-  resetDrag();
+  tap = undefined;
   hideEffects();
   replay = -1;
   playback = undefined;
   match = restore();
+  teaching = false;
   snapshot = e.newValue;
   lastLesson = undefined;
   lesson = undefined;
-  centrePointer();
   if (sheet.open) sheet.close();
   render();
+  showOpening();
   schedule();
 });
 new ResizeObserver(() => {
   if (frame) {
     const orientation = wide;
     paint(frame);
+    dice?.resize();
     if (orientation !== wide && frame.s.prompt?.kind === 'push') render();
   }
 }).observe(stage);
-centrePointer();
 render();
+showOpening();
 schedule();

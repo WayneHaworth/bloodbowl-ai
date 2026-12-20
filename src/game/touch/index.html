@@ -3,14 +3,14 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#111617" />
-    <title>Sevens / Match Lab</title>
+    <meta name="theme-color" content="#0d2823" />
+    <title>Apprentice | Sevens Match Lab</title>
     <link rel="stylesheet" href="./match.css" />
   </head>
   <body>
     <main>
       <header>
-        <button id="modes" aria-label="Switch interface" aria-haspopup="dialog"></button>
+        <div id="brand"></div>
         <button id="journal" aria-label="Match log"></button>
         <button id="menu" aria-label="Match options"></button>
       </header>
@@ -20,17 +20,17 @@
           <canvas id="turf"></canvas><canvas id="lines"></canvas>
           <div id="men"></div>
           <div id="football"></div>
-          <div id="cursor"></div>
+          <div id="columns" aria-hidden="true"></div>
+          <div id="rows" aria-hidden="true"></div>
+          <div id="square" aria-hidden="true"></div>
           <canvas id="cubes" hidden></canvas>
         </div>
         <div id="flash" role="status"></div>
-        <div id="rolls"></div>
+        <div id="rolls" role="status"></div>
       </section>
       <aside>
-        <div id="extra"></div>
         <div id="advice"></div>
         <div id="guide" aria-live="polite"></div>
-        <div id="pad" hidden><span>Slide to aim · tap to pick</span></div>
         <section id="choices" aria-label="Available actions"></section>
         <div id="tools"></div>
         <div id="feed"></div>

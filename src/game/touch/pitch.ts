@@ -1,6 +1,5 @@
 import {
   ballSquare,
-  botView,
   onPitch,
   playerAt,
   sameSquare,
@@ -11,15 +10,12 @@ import {
   type Player,
   type Square,
 } from '../../engine/index.ts';
-import { tackleZones, threat, at } from '../../bots/kit/heat.ts';
+import { grid, address } from './grid.ts';
 import { drawInk, type Mark } from '../coaching/chalk.ts';
 import { sculptFor } from '../tabletop/sculpt.ts';
 import { movePreview, routeMap, rollsAlong, type MovePreview } from '../preview.ts';
 import type { Highlight } from '../board.ts';
 
-export const modes = ['tabletop', 'broadcast', 'commander', 'thumb', 'apprentice'] as const;
-export type Mode = (typeof modes)[number];
-export type Layer = 'Zones' | 'Reach' | 'Odds' | 'Off';
 export const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 export const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const art = import.meta.glob<string>('../tabletop/models/*.png', { eager: true, query: '?url', import: 'default' });
@@ -33,19 +29,39 @@ export let wide = false;
 let cols = 0,
   rows = 0;
 const scale = 64;
-const project = (s: Square) => (wide ? s : sq(s.y, rows - 1 - s.x));
-const unproject = (x: number, y: number) => (wide ? sq(x, y) : sq(rows - 1 - y, x));
-const crop = (v: number, max: number) => Math.min(max - 1, Math.max(0, v));
-export function offset(s: Square, dx: number, dy: number) {
-  const p = project(s);
-  return unproject(crop(p.x + dx, cols), crop(p.y + dy, rows));
+let layout = grid(0, 0, false);
+const project = (s: Square) => layout.project(s);
+let pinned: Square | null = null;
+let lit: Element[] = [];
+function labels(node: HTMLElement, values: string[]) {
+  node.replaceChildren(
+    ...values.map((value) => {
+      const tick = document.createElement('span');
+      tick.textContent = value;
+      return tick;
+    }),
+  );
 }
+export function highlight(hover: Square | null) {
+  const cell = hover ?? pinned;
+  const tag = $('square');
+  const id = cell ? address(cell) : '';
+  if (tag.textContent === id) return;
+  tag.textContent = id;
+  for (const el of lit) el.classList.remove('lit');
+  lit = [];
+  if (!cell) return;
+  const { x, y } = project(cell);
+  lit = [$('columns').children[x]!, $('rows').children[y]!];
+  for (const el of lit) el.classList.add('lit');
+}
+const crop = (v: number, max: number) => Math.min(max - 1, Math.max(0, v));
 export function hit(x: number, y: number, s: GameState, magnet: boolean) {
   const r = field.getBoundingClientRect();
   const u = ((x - r.left) / r.width) * cols,
     v = ((y - r.top) / r.height) * rows;
   if (u < -0.15 || u > cols + 0.15 || v < -0.15 || v > rows + 0.15) return null;
-  const cell = unproject(crop(Math.floor(u), cols), crop(Math.floor(v), rows));
+  const cell = layout.unproject(crop(Math.floor(u), cols), crop(Math.floor(v), rows));
   if (!magnet || playerAt(s, cell)) return cell;
   let result = cell,
     best = 0.85;
@@ -65,12 +81,7 @@ function place(node: HTMLElement, s: Square) {
   node.style.left = ((x + 0.5) / cols) * 100 + '%';
   node.style.top = ((y + 0.5) / rows) * 100 + '%';
 }
-export function cursor(s: Square | null) {
-  const node = $('cursor');
-  node.hidden = !s;
-  if (s) place(node, s);
-}
-export const piece = (id: string) => $('man-' + id);
+const piece = (id: string) => $('man-' + id);
 function surface(id: string) {
   const canvas = $<HTMLCanvasElement>(id);
   if (canvas.width !== cols * scale || canvas.height !== rows * scale) {
@@ -82,20 +93,11 @@ function surface(id: string) {
   g.clearRect(0, 0, cols, rows);
   return g;
 }
-function drawField(s: GameState, mode: Mode) {
+function drawField(s: GameState) {
   const { length: l, width: w, endZoneDepth: end, wideZoneWidth: wing, setupDepth: los } = s.format;
   const g = surface('turf');
-  const tactical = mode === 'commander',
-    book = mode === 'apprentice',
-    table = mode === 'tabletop';
-  const base = {
-    tabletop: '#536935',
-    broadcast: '#267343',
-    commander: '#102838',
-    thumb: '#202645',
-    apprentice: '#155449',
-  }[mode];
-  const chalk = tactical ? '#8bdfec' : book ? '#dfefd5' : '#faf0cd';
+  const base = '#155449',
+    chalk = '#dfefd5';
   g.save();
   if (!wide) {
     g.translate(0, l);
@@ -118,7 +120,7 @@ function drawField(s: GameState, mode: Mode) {
       g.translate(l, w);
       g.rotate(Math.PI);
     }
-    g.fillStyle = home ? (tactical ? '#113f5b' : '#25579e') : tactical ? '#592f3c' : '#ac422b';
+    g.fillStyle = home ? '#25579e' : '#ac422b';
     g.fillRect(0, 0, end, w);
     g.fillStyle = '#ffffff13';
     for (let i = 0; i < w * 2; i++) {
@@ -136,7 +138,7 @@ function drawField(s: GameState, mode: Mode) {
     g.font = '900 40px Arial';
     g.scale(0.018, 0.016);
     g.fillStyle = '#fff4daef';
-    if (!tactical) g.fillText('T O U C H D O W N', 0, 1);
+    g.fillText('T O U C H D O W N', 0, 1);
     g.restore();
   }
   function line(x: number, y: number, X: number, Y: number, n: number, colour: string) {
@@ -147,8 +149,8 @@ function drawField(s: GameState, mode: Mode) {
     g.lineTo(X, Y);
     g.stroke();
   }
-  for (let x = 0; x <= l; x++) line(x, 0, x, w, 0.019, tactical ? '#8bcfe044' : '#fff8dc26');
-  for (let y = 0; y <= w; y++) line(0, y, l, y, 0.019, tactical ? '#8bcfe044' : '#fff8dc26');
+  for (let x = 0; x <= l; x++) line(x, 0, x, w, 0.019, '#fff8dc26');
+  for (let y = 0; y <= w; y++) line(0, y, l, y, 0.019, '#fff8dc26');
   for (let x = end; x <= l - end; x++)
     for (let y = 1; y < w; y++) {
       line(x - 0.065, y, x + 0.065, y, 0.033, chalk + '84');
@@ -173,13 +175,13 @@ function drawField(s: GameState, mode: Mode) {
   g.fill(new Path2D('M-.68-.77H.65V-.46L-.1.8H-.57L.16-.4H-.68ZM-1-.18H-.16L-.35.09H-1Z'));
   g.restore();
   g.restore();
-  if (table || mode === 'broadcast' || book) {
+  {
     const grain = g.getImageData(0, 0, g.canvas.width, g.canvas.height);
     const a = grain.data;
     let n = 123;
     for (let i = 0; i < a.length; i += 4) {
       n = (Math.imul(n, 1664525) + 1013904223) >>> 0;
-      const d = (n / 4294967296 - 0.5) * (table ? 46 : 16);
+      const d = (n / 4294967296 - 0.5) * 16;
       for (let j = i; j < i + 3; j++) a[j] = a[j]! + d;
     }
     g.putImageData(grain, 0, 0);
@@ -187,19 +189,13 @@ function drawField(s: GameState, mode: Mode) {
 }
 export interface Frame {
   s: GameState;
-  mode: Mode;
   selected: string | null;
   highlights: Highlight[];
-  layer: Layer;
   marks: Mark[];
   run: Square[];
   preview: MovePreview | null;
   aim: Square | null;
-  pointer: Square | null;
-  focus: Square | null;
   canWalk: boolean;
-  zoom: boolean;
-  active: boolean;
 }
 const oddsCache = new WeakMap<GameState, Map<string, number>>();
 function squareChance(s: GameState, p: Player, at: Square, base: number) {
@@ -226,9 +222,8 @@ function squareChance(s: GameState, p: Player, at: Square, base: number) {
   return chance;
 }
 let lastState: GameState | undefined;
-let priorMode: Mode | undefined;
 export function paint(view: Frame) {
-  const { s, mode, aim, selected, marks, preview, layer, focus } = view;
+  const { s, aim, selected, marks, preview } = view;
   const stage = $('stage'),
     W = stage.clientWidth,
     H = stage.clientHeight;
@@ -236,7 +231,7 @@ export function paint(view: Frame) {
   wide = W / H > 1.17;
   cols = wide ? s.format.length : s.format.width;
   rows = wide ? s.format.width : s.format.length;
-  const pad = mode === 'tabletop' ? 24 : 14;
+  const pad = 30;
   const cell = Math.min((W - pad) / cols, (H - pad) / rows);
   const w = Math.min(W - pad, cell * cols * (wide ? 1.05 : 1.31));
   const h = Math.min(H - pad, cell * rows * (wide ? 1.24 : 1.04));
@@ -244,10 +239,14 @@ export function paint(view: Frame) {
   field.style.width = w + 'px';
   field.style.height = h + 'px';
   field.style.setProperty('--cell', unit + 'px');
-  const key = mode + cols + '-' + rows;
+  const key = [cols, rows, wide].join('-');
   if (key !== terrain) {
     terrain = key;
-    drawField(s, mode);
+    layout = grid(cols, rows, wide);
+    labels($('columns'), layout.columns);
+    labels($('rows'), layout.ranks);
+    $('square').textContent = '';
+    drawField(s);
   }
   const g = surface('lines');
   const fill = (p: Square, c: string, inset = 0.04) => {
@@ -271,32 +270,23 @@ export function paint(view: Frame) {
     g.restore();
   };
   const person = s.players.find((p) => p.id === selected);
-  if (mode === 'commander' && (layer === 'Zones' || layer === 'Reach')) {
-    const grid = (layer === 'Zones' ? tackleZones : threat)(botView(s), 'home');
-    for (let x = 0; x < s.format.length; x++)
-      for (let y = 0; y < s.format.width; y++) {
-        const p = sq(x, y),
-          n = at(grid, p);
-        if (n) {
-          fill(p, 'rgba(248,70,80,' + Math.min(0.58, 0.1 + 0.1 * n) + ')');
-          if (!playerAt(s, p)) text(p, '' + n, '#ffb0ae', 0.37);
-        }
-      }
-  }
+  const target = aim ?? marks.find((m) => m.ink === 'ghost')?.points[0] ?? marks.at(-1)?.points.at(-1) ?? person?.pos;
+  pinned = target && onPitch(s.format, target) ? target : null;
+  highlight(null);
   if (person && view.canWalk) {
+    g.save();
+    g.globalAlpha = 0.6;
     for (const r of routeMap(s, person)?.values() ?? []) {
       if (!r.path.length) continue;
       const p = r.square;
       const chance = squareChance(s, person, p, r.chance);
       const ok = chance >= 1;
       fill(p, ok ? '#76ffcb31' : chance >= 0.65 ? '#ffca4957' : '#ff655365', 0.05);
-      if (mode !== 'commander' || layer === 'Odds') {
-        const rounded = Math.round(chance * 100);
-        const n = ok ? '•' : rounded === 100 ? '>99' : rounded === 0 && chance > 0 ? '<1' : String(rounded);
-        text(p, n, ok ? '#bef5de' : '#ffe494', ok ? 0.48 : 0.45);
-      } else if (!ok && !(mode === 'commander' && (layer === 'Reach' || layer === 'Zones')))
-        text(p, '•', '#ffda85', 0.57);
+      const rounded = Math.round(chance * 100);
+      const n = ok ? '•' : rounded === 100 ? '>99' : rounded === 0 && chance > 0 ? '<1' : String(rounded);
+      text(p, n, ok ? '#bef5de' : '#ffe494', ok ? 0.48 : 0.45);
     }
+    g.restore();
   }
   for (const { square, kind } of view.highlights) {
     if (!onPitch(s.format, square)) continue;
@@ -363,11 +353,9 @@ export function paint(view: Frame) {
     if (!p.pos || node.hidden) continue;
     const at = project(p.pos);
     node.style.zIndex = String(10 + at.y);
-    const src = image(s, p);
-    if (node.dataset.src !== src) {
-      node.dataset.src = src;
-      node.innerHTML = '<img alt="" src="' + src + '"><b>' + role(p)[0] + p.id.slice(1) + '</b><i></i>';
-    }
+    const badge = role(p)[0] + p.id.slice(1);
+    if (node.textContent !== badge) node.innerHTML = '<b>' + badge + '</b><i></i>';
+    node.title = name(p) + ' · ' + address(p.pos);
     node.className = [
       'player',
       p.side,
@@ -378,7 +366,7 @@ export function paint(view: Frame) {
       view.highlights.some((h) => h.kind === 'target' && sameSquare(p.pos!, h.square)) ? 'target' : '',
     ].join(' ');
     place(node, p.pos);
-    if (lastState && lastState !== s && priorMode === mode && !reduced.matches) {
+    if (lastState && lastState !== s && !reduced.matches) {
       const old = lastState.players.find((q) => q.id === p.id)?.pos;
       if (old && !sameSquare(old, p.pos)) {
         const a = project(old),
@@ -390,13 +378,12 @@ export function paint(view: Frame) {
             { translate: dx * 0.42 + 'px ' + (dy * 0.42 - unit * 0.38) + 'px', scale: 1.18 },
             { translate: '0 0' },
           ],
-          { duration: mode === 'broadcast' ? 245 : 180, easing: 'ease-out' },
+          { duration: 180, easing: 'ease-out' },
         );
       }
     }
   }
   lastState = s;
-  priorMode = mode;
   const ball = $('football'),
     b = ballSquare(s);
   ball.hidden = !b;
@@ -404,19 +391,4 @@ export function paint(view: Frame) {
     place(ball, b);
     ball.className = s.ball.carrier ? 'carried' : '';
   }
-  const zoom = mode === 'broadcast' && view.zoom && focus ? 1.32 : 1;
-  const a = project(focus ?? sq(0, 0));
-  const shift = (v: number, size: number, space: number) => {
-    const margin = Math.max(0, (size * zoom - space) / 2);
-    return Math.max(-margin, Math.min(margin, (0.5 - v) * size * zoom));
-  };
-  field.style.transform =
-    'translate(' +
-    shift((a.x + 0.5) / cols, w, W) +
-    'px,' +
-    shift((a.y + 0.5) / rows, h, H) +
-    'px) scale(' +
-    zoom +
-    ')';
-  cursor(view.pointer);
 }

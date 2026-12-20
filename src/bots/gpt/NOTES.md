@@ -356,3 +356,14 @@ Separately on development seeds 5000 to 5099, Kip v15 beat GPT v5,
 The Orc mirror accounted for 67 of the 72 net touchdowns. The local
 dated import and grok-v15 are the same Git object e76691c. Reproduce with
 npm run eval -- --a kip@grok-v15 --b gpt_v5@gpt-v5 --pairs 100 --jobs 8.
+
+## 2026-12-20, Apprentice as the phone match view
+
+Wayne chose Apprentice. The other full-match entries are now redirects.
+The grid uses letters across the short axis, with I7 as the regression
+case. Coach is opt-in, manual aim keeps odds and the heat overlay is
+quieter. Mobile uses the existing 3D throw solver above a flat board.
+Checked a phone layout, a safe assist, the closed drawer, a restored
+Stumble / Push decision, a tap on the physical die and the armour roll.
+Next check physical iPhone performance, especially queued rolls.
+See decision 0027. No bot change or development gate required.
