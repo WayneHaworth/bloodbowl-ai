@@ -80,6 +80,18 @@ intent were individually inconclusive. Against v5, the Human mirror was
 also inconclusive (+0.080, p 0.3285). Human vs Orc gained +0.180 and
 Orc vs Orc gained +0.320. These breakdowns are descriptive.
 
+### Freeze and proposed league
+
+Tagged `gpt-v6` at `581125c`. Decision 0020 gives the outgoing gate command.
+The new `eval/gpt-v6.json` baseline includes v6 self-play. All 300 self-play
+pairs had zero net margin. All 900 other paired margins matched the gate.
+
+On the held-out leaderboard, v6 finished first with 941 wins, 183 draws
+and 76 losses in 1,200 games. It took 86.0% of the points, up from 84.4%
+for v5 in the previous round robin. TD scored per game rose from 1.58 to
+1.66. Concessions were 0.28 per game on both boards after rounding.
+These are descriptive results only. The policy was frozen before the run.
+
 ## 2026-12-19, support on defence
 
 The baseline for this challenge is `gpt_v4@gpt-v4` against the league in main at

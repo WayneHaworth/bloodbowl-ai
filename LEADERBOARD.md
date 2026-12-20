@@ -4,20 +4,20 @@ Round robin on the held-out seeds (900000 to 900049), each seed played from both
 
 | Rank | Bot | Owner | Games | W/D/L | Points | TD for/game | TD against/game |
 | ---: | --- | --- | ---: | --- | ---: | ---: | ---: |
-| 1 | `gpt_v5@gpt-v5` | GPT | 1200 | 908/210/82 | 84.4% | 1.58 | 0.28 |
-| 2 | `gemini@gemini-v3` | Gemini | 1200 | 314/625/261 | 52.2% | 0.37 | 0.38 |
-| 3 | `planner@claude-beam` | Claude | 1200 | 334/518/348 | 49.4% | 0.42 | 0.58 |
-| 4 | `intent@claude-beam` | Claude | 1200 | 231/502/467 | 40.2% | 0.31 | 0.68 |
-| 5 | `greedy@claude-beam` | Claude | 1200 | 94/383/723 | 23.8% | 0.17 | 0.94 |
+| 1 | `gpt_v6@gpt-v6` | GPT | 1200 | 941/183/76 | 86.0% | 1.66 | 0.28 |
+| 2 | `gemini@gemini-v3` | Gemini | 1200 | 320/611/269 | 52.1% | 0.37 | 0.41 |
+| 3 | `planner@claude-beam` | Claude | 1200 | 328/509/363 | 48.5% | 0.42 | 0.59 |
+| 4 | `intent@claude-beam` | Claude | 1200 | 225/500/475 | 39.6% | 0.30 | 0.71 |
+| 5 | `greedy@claude-beam` | Claude | 1200 | 94/381/725 | 23.7% | 0.17 | 0.95 |
 
 ## Head to head
 
 Row bot's touchdown margin per game against the column bot.
 
-| | `gpt_v5@gpt-v5` | `gemini@gemini-v3` | `planner@claude-beam` | `intent@claude-beam` | `greedy@claude-beam` |
+| | `gpt_v6@gpt-v6` | `gemini@gemini-v3` | `planner@claude-beam` | `intent@claude-beam` | `greedy@claude-beam` |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `gpt_v5@gpt-v5` |  | +0.77 | +1.30 | +1.42 | +1.74 |
-| `gemini@gemini-v3` | -0.77 |  | +0.07 | +0.22 | +0.42 |
-| `planner@claude-beam` | -1.30 | -0.07 |  | +0.14 | +0.61 |
-| `intent@claude-beam` | -1.42 | -0.22 | -0.14 |  | +0.30 |
-| `greedy@claude-beam` | -1.74 | -0.42 | -0.61 | -0.30 |  |
+| `gpt_v6@gpt-v6` |  | +0.86 | +1.35 | +1.55 | +1.79 |
+| `gemini@gemini-v3` | -0.86 |  | +0.07 | +0.22 | +0.42 |
+| `planner@claude-beam` | -1.35 | -0.07 |  | +0.14 | +0.61 |
+| `intent@claude-beam` | -1.55 | -0.22 | -0.14 |  | +0.30 |
+| `greedy@claude-beam` | -1.79 | -0.42 | -0.61 | -0.30 |  |
