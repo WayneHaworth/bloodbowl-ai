@@ -74,7 +74,11 @@ aside{display:flex;flex-direction:column;min-height:0;padding:0 12px 5px;backgro
 #tools .amber{order:5;color:#ffcd8e;background:#ffc35b12}
 #feed{display:none}
 #feed>div,.logLine{padding:10px 2px;font-size:14px;line-height:1.5;border-bottom:1px solid var(--rule)}
-.logLine{display:flex;gap:14px}.logLine small{color:var(--muted)}
+dialog section>button.logLine{gap:10px;margin:0;border-radius:0;text-align:left;background:transparent;font-weight:400}
+.logLine span{flex:1}
+.logLine small,.logLine svg{color:var(--muted)}
+.logLine[aria-current],.logLine:hover{background:var(--soft)}
+.eventLine{margin-top:4px;max-height:4.1em;overflow:auto;line-height:1.35}
 .die,.bdie{background:#ffe8ad;color:#271d0e;padding:2px 4px;border-radius:4px;font-weight:800;margin-inline:1px}
 .need{opacity:.8}
 dialog{width:min(94vw,420px);color:#fff7ec;background:var(--panel);border:1px solid var(--rule);padding:0 17px 18px;border-radius:20px;overscroll-behavior:contain;max-height:82vh;max-height:82dvh;box-shadow:0 20px 60px #0007}

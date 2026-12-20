@@ -380,3 +380,11 @@ selection. Next check whether the delay feels right in play. See 0028.
 Wayne prefers instant solid gold labels on an explicit pitch tap. Removed
 the hover timer, fades and automatic markers in 0029. The previous hover
 tests no longer apply. Check the pitch with mouse and touch after deploy.
+
+### Apprentice rewind
+
+Decision 0030 adds read-only replay from any commentary entry, keyboard
+stepping and a shortcut to the start of the latest GPT turn. Checked a
+125-action match at phone and desktop sizes in Chromium. Navigation left
+the serialized match unchanged. The full suite passed 154 tests.
+Next check the long scoring pass in the live tab. No bot change.

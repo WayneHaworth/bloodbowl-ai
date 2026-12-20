@@ -14,6 +14,7 @@ import {
 } from '../../engine/index.ts';
 import { buildModel, CLEAR, type Button, type Model } from '../controls.ts';
 import { icon } from '../icons.ts';
+import { previousTurn, nextTurn } from './turns.ts';
 import { pending, results } from './results.ts';
 import { formatEvent, bannerFor } from '../log.ts';
 import { movePreview, blockPreview, SKILL_HELP, ROLL_NAME, type MovePreview } from '../preview.ts';
@@ -29,6 +30,7 @@ const symbols: Record<string, string> = {
   formation: 'M3 7l9-5 9 5-9 5zM3 12l9 5 9-5M3 17l9 5 9-5',
   log: 'M5 5h15M5 12h15M5 19h10',
   menu: 'M3 6h18M3 12h18M3 18h18M8 4v4m8 2v4M9 16v4',
+  next: 'M9 6l6 6-6 6',
   prev: 'M15 6l-6 6 6 6',
   play: 'M6 4l13 8-13 8Z',
   pause: 'M8 5v14M16 5v14',
@@ -91,6 +93,7 @@ let teaching = false,
   paused = false,
   rematch: Team = 'human',
   replay = -1,
+  replayPlaying = false,
   manual = false;
 let delay = Number(read(key + '.pace') ?? 280),
   vibration = read(key + '.buzz') !== 'off';
@@ -169,7 +172,7 @@ function showResults(from: number, to = match.session.cursor, still = false) {
     dice?.stop();
     const nearBottom = roll && (wide ? roll.at.y >= state.format.width / 2 : roll.at.x < state.format.length / 2);
     el.classList.toggle('above', !!nearBottom && !$('flash').classList.contains('show'));
-    const duration = still || reduced.matches ? 0 : quick ? 320 : 640;
+    const duration = still || (replay >= 0 && !replayPlaying) || reduced.matches ? 0 : quick ? 320 : 640;
     let flight = 0;
     if (roll && use3d) {
       el.textContent = typeof roll.faces[0] === 'string' ? 'Block' : roll.caption.split(' · ')[0]!;
@@ -385,39 +388,78 @@ function lastCall(end: number, n = 1) {
 }
 function journal() {
   const box = dialog('Match log');
-  button(
-    box,
-    'Watch last play',
-    () => {
-      sheet.close();
-      startReplay();
-    },
-    'row',
-    'rewind',
-  );
-  for (let i = match.session.cursor; i > 0; i--) {
-    const line = commentary(i);
-    if (line.length)
-      box.insertAdjacentHTML(
-        'beforeend',
-        '<div class="logLine"><small>' + i + '</small><div>' + line.reverse().join('<br>') + '</div></div>',
-      );
+  const last = match.session.cursor;
+  const start = previousTurn(match.session.events, last, 'away');
+  function watch(i: number, play: boolean) {
+    sheet.close();
+    review(i, play);
   }
+  if (start !== null)
+    button(box, 'Watch GPT’s last turn', () => watch(start, true), 'row', 'play', 'From action ' + start);
+  button(box, 'Watch last play', () => watch(Math.max(0, last - 10), true), 'row', 'rewind', 'Last 10 actions');
+  box.insertAdjacentHTML('beforeend', '<p>Tap a line to pause at that action. Use ← and → to step, ↑ and ↓ to jump between turns. Esc returns to live.</p>');
+  for (let i = last; i > 0; i--) {
+    const line = commentary(i);
+    if (!line.length) continue;
+    const row = document.createElement('button');
+    row.className = 'logLine';
+    row.innerHTML = '<small>' + i + '</small><span>' + line.reverse().join('<br>') + '</span>' + glyph('next', 16);
+    row.onclick = () => watch(i, false);
+    box.append(row);
+    if (i === replay) row.setAttribute('aria-current', 'step');
+  }
+  const current = box.querySelector('[aria-current]');
+  if (current) current.scrollIntoView({ block: 'center' });
+  else sheet.scrollTop = 0;
 }
-function startReplay() {
+
+// Only move the display. The live cursor, decisions and undo history stay intact.
+function review(index: number, play = false) {
   clearTimeout(timer);
+  playback = undefined;
+  tap = undefined;
   hideEffects();
-  replay = Math.max(0, match.session.cursor - 10);
+  replay = Math.max(0, Math.min(index, match.session.cursor));
+  replayPlaying = play;
   render();
   showResults(replay, replay);
   schedule();
 }
 function endReplay() {
+  clearTimeout(timer);
+  hideEffects();
   replay = -1;
+  replayPlaying = false;
   render();
   showResults(match.session.cursor, match.session.cursor, true);
   schedule();
 }
+function toggleReplay() {
+  if (!replayPlaying && replay === match.session.cursor) {
+    review(Math.max(0, replay - 10), true);
+    return;
+  }
+  replayPlaying = !replayPlaying;
+  render();
+  schedule();
+}
+document.addEventListener('keydown', (event) => {
+  if (sheet.open || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.closest('input, select, textarea'))) return;
+  const { cursor, events } = match.session;
+  const here = replay < 0 ? cursor : replay;
+  if (event.key === 'ArrowLeft') review(here - 1);
+  else if (event.key === 'ArrowUp') review(previousTurn(events, here - 1) ?? 0);
+  else if (replay < 0) return;
+  else if (event.key === 'ArrowRight') review(here + 1);
+  else if (event.key === 'ArrowDown') review(nextTurn(events, here) ?? cursor);
+  else if (event.key === 'Escape' || event.key === 'End') endReplay();
+  else if (event.key === 'Home') review(0);
+  else if (event.key === ' ' && !(event.target instanceof HTMLButtonElement)) {
+    if (!event.repeat) toggleReplay();
+  } else return;
+  event.preventDefault();
+});
 function schedule(minimum = 0) {
   clearTimeout(timer);
   if (sheet.open || document.hidden || rolling) return;
@@ -426,6 +468,7 @@ function schedule(minimum = 0) {
     return;
   }
   if (replay >= 0) {
+    if (!replayPlaying) return;
     timer = window.setTimeout(
       () => {
         if (replay >= match.session.cursor) {
@@ -859,8 +902,14 @@ function render() {
       'Step ' + (card.actions.length - queue.length) + ' of ' + card.actions.length,
     );
   } else if (!real) {
-    guide.innerHTML = 'Replay · ' + i + ' / ' + match.session.cursor;
-    button(choices, 'Back to live match', endReplay, 'primary', 'play');
+    const last = match.session.cursor;
+    const line = commentary(i).join(' · ') || (i ? 'Action complete' : 'Start of match');
+    guide.innerHTML = '<b>Replay · ' + i + ' / ' + last + '</b><div class="eventLine">' + line + '</div>';
+    button(choices, 'Back', () => review(i - 1), '', 'prev').disabled = i === 0;
+    button(choices, replayPlaying ? 'Pause' : i === last ? 'Replay' : 'Play', toggleReplay, 'primary', replayPlaying ? 'pause' : 'play');
+    button(choices, 'Next', () => review(i + 1), '', 'next').disabled = i === last;
+    button(tools, 'Previous turn', () => review(previousTurn(match.session.events, i - 1) ?? 0), '', 'rewind').disabled = !i;
+    button(tools, 'Back to live', endReplay, 'amber', 'next');
   } else if (over) {
     const diff = s.teams.home.score - s.teams.away.score;
     guide.innerHTML = '<b>Full time · ' + (diff > 0 ? 'You win' : diff < 0 ? 'GPT v6 wins' : 'Draw') + '</b>';
@@ -1033,7 +1082,7 @@ function render() {
     canWalk,
   };
   paint(frame);
-  save();
+  if (real) save();
 }
 function pickPlayer() {
   const box = dialog('Choose player');
@@ -1073,7 +1122,7 @@ stage.onpointerdown = (e) => {
   stage.setPointerCapture(e.pointerId);
 };
 stage.onpointerup = (e) => {
-  if (!tap || e.pointerId !== tap.id) return;
+  if (!playable() || !tap || e.pointerId !== tap.id) return;
   const { source, x, y } = tap;
   tap = undefined;
   if (Math.hypot(e.clientX - x, e.clientY - y) > 16) return;
