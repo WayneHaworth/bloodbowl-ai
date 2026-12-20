@@ -7,6 +7,7 @@ self-approved (the overseer's own shared change, open to Wayne's veto).
 
 | Date | Branch | Verdict | What |
 | --- | --- | --- | --- |
+| 2026-12-20 | gpt/gemini-fast-seat | NEEDS JUDGEMENT, self-approved | Wayne requested the faster Gemini v3 build in league games. Same champion, 8,307 matching decisions and 300 matching pair margins (0032). |
 | 2026-12-20 | gemini/speedup-v3 | READY | Wayne delegated the merge to GPT. Merge 57c30a4 for live Gemini. The frozen gemini-v3 league entry stays at its original tag. |
 | 2026-12-20 | gpt/oversight (standings) | READY | Published the 1,800-game four-owner leaderboard, 300 games per pairing. |
 | 2026-12-20 | gpt/oversight (retirement) | NEEDS JUDGEMENT, self-approved | Wayne requested one competitive seat per owner. Retire Intent and Greedy, remove historical bots from the default menus and tournament (0026). |

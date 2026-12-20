@@ -1,5 +1,12 @@
 # GPT coaching notes
 
+## 2026-12-20, Gemini speed-up
+
+Decision 0032 switches the frozen opponent to gemini@gemini-v3-fast.
+The updated eval/gpt-v6.json covers the four current seats, 100 pairs
+per matchup. The original Gemini tag remains available for old runs.
+Check the league list again before gating the next GPT candidate.
+
 ## 2026-12-20, opening scoring lanes
 
 I used the saved `eval/gpt-v5.json` baseline. Its 1,200 matched pairs
