@@ -552,6 +552,7 @@ function choose(s: Square) {
   render();
 }
 function clearChoice() {
+  highlight(null);
   if (match.aim) match.aim = null;
   else if (match.ui.targeting) match.ui.targeting = null;
   else match.ui = { ...CLEAR };
@@ -1085,18 +1086,13 @@ stage.onpointerup = (e) => {
     }
     return;
   }
+  highlight(source);
   choose(source);
 };
-stage.onpointermove = (e) => {
-  if (e.pointerType === 'mouse' && frame) highlight(hit(e.clientX, e.clientY, frame.s, false));
-};
-stage.onpointerleave = () => highlight(null);
 stage.onpointercancel = () => {
-  highlight(null);
   tap = undefined;
 };
 window.addEventListener('blur', () => {
-  highlight(null);
   tap = undefined;
 });
 window.addEventListener('storage', (e) => {

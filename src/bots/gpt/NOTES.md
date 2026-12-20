@@ -374,3 +374,9 @@ Wayne wanted to scan the pitch without moving the gold markers. The corner
 readout stays instant. A 200 ms pause shows a softer highlight and leaves
 the selected square pinned. Tests cover sweeps, cancellation and changing
 selection. Next check whether the delay feels right in play. See 0028.
+
+### Apprentice click coordinates
+
+Wayne prefers instant solid gold labels on an explicit pitch tap. Removed
+the hover timer, fades and automatic markers in 0029. The previous hover
+tests no longer apply. Check the pitch with mouse and touch after deploy.

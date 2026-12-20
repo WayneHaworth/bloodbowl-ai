@@ -10,7 +10,7 @@ import {
   type Player,
   type Square,
 } from '../../engine/index.ts';
-import { grid, address, coordinateFocus } from './grid.ts';
+import { grid, address } from './grid.ts';
 import { drawInk, type Mark } from '../coaching/chalk.ts';
 import { sculptFor } from '../tabletop/sculpt.ts';
 import { movePreview, routeMap, rollsAlong, type MovePreview } from '../preview.ts';
@@ -40,21 +40,19 @@ function labels(node: HTMLElement, values: string[]) {
     }),
   );
 }
-const ticks: Record<'hovered' | 'lit', Element[]> = { hovered: [], lit: [] };
-const focus = coordinateFocus(
-  (text) => {
-    $('square').textContent = text;
-  },
-  (kind, cell) => {
-    for (const tick of ticks[kind]) tick.classList.remove(kind);
-    ticks[kind].length = 0;
-    if (!cell) return;
-    const { x, y } = project(cell);
-    ticks[kind].push($('columns').children[x]!, $('rows').children[y]!);
-    for (const tick of ticks[kind]) tick.classList.add(kind);
-  },
-);
-export const highlight = focus.hover;
+// A completed pitch tap is the only source of coordinate highlights.
+let clicked: Square | null = null;
+const ticks: Element[] = [];
+export function highlight(cell: Square | null) {
+  clicked = cell;
+  $('square').textContent = cell ? address(cell) : '';
+  for (const tick of ticks) tick.classList.remove('lit');
+  ticks.length = 0;
+  if (!cell) return;
+  const { x, y } = project(cell);
+  ticks.push($('columns').children[x]!, $('rows').children[y]!);
+  for (const tick of ticks) tick.classList.add('lit');
+}
 const crop = (v: number, max: number) => Math.min(max - 1, Math.max(0, v));
 export function hit(x: number, y: number, s: GameState, magnet: boolean) {
   const r = field.getBoundingClientRect();
@@ -240,11 +238,13 @@ export function paint(view: Frame) {
   field.style.height = h + 'px';
   field.style.setProperty('--cell', unit + 'px');
   const key = [cols, rows, wide].join('-');
+  if (lastState !== s && clicked) highlight(null);
   if (key !== terrain) {
     terrain = key;
     layout = grid(cols, rows, wide);
     labels($('columns'), layout.columns);
     labels($('rows'), layout.ranks);
+    if (clicked) highlight(clicked);
     drawField(s);
   }
   const g = surface('lines');
@@ -269,8 +269,6 @@ export function paint(view: Frame) {
     g.restore();
   };
   const person = s.players.find((p) => p.id === selected);
-  const target = aim ?? marks.find((m) => m.ink === 'ghost')?.points[0] ?? marks.at(-1)?.points.at(-1) ?? person?.pos;
-  focus.pin(target && onPitch(s.format, target) ? target : null);
   if (person && view.canWalk) {
     g.save();
     g.globalAlpha = 0.6;
