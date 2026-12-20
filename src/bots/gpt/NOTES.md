@@ -283,3 +283,12 @@ Added Guide, Tutor and position-bound drawings in 2D and 3D. Checked 139
 tests and walked 4,651 replay positions. A local update on each decision is
 enough for instant hints. Live conversation needs an active chat request.
 Next, try it in a real match and check mid-activation guidance.
+
+## Sevens Touch Lab
+
+Five disposable input models live at /src/game/phone/ on the dev server.
+One scoring scenario helps compare route choice against risk comprehension.
+Checked 320x568, 375x667, 390x844 and landscape browser layouts, plus the
+self-contained bundle with outside resources blocked. All 141 tests passed.
+Next, try Keys and Shadow on hardware. Check one-handed reach, understood
+odds, haptic support and dynamic Safari bars. This is a practice drill only.

@@ -147,8 +147,17 @@ export function movePreview(state: GameState, p: Player, to: Square): MovePrevie
   const all = rerollsFor(state, p);
   const bare = (steps: RollStep[]): number => sequenceChance(p, steps, { ...all, team: 0 });
   const path = straighten(state, p, route, maLeft, bare);
+  return pathPreview(state, p, path);
+}
+
+/** Price a specific drawn path. The caller checks that its steps are legal. */
+export function pathPreview(state: GameState, p: Player, path: Square[]): MovePreview {
+  if (!p.pos) throw new Error('Path preview needs a player on the pitch');
+  const act = state.activation?.playerId === p.id ? state.activation : null;
+  const all = rerollsFor(state, p);
+  const maLeft = act ? act.maLeft : p.ma + p.maMod;
   const { rolls, steps } = rollsAlong(state, p, path, maLeft);
-  return { from: p.pos, path, rolls, chance: bare(steps), withRerolls: sequenceChance(p, steps, all), teamRerolls: all.team };
+  return { from: p.pos, path, rolls, chance: sequenceChance(p, steps, { ...all, team: 0 }), withRerolls: sequenceChance(p, steps, all), teamRerolls: all.team };
 }
 
 export function blockPreview(state: GameState, attacker: Player, target: Player): BlockPreview {
