@@ -10,7 +10,7 @@ import {
   type Player,
   type Square,
 } from '../../engine/index.ts';
-import { grid, address } from './grid.ts';
+import { grid, address, coordinateFocus } from './grid.ts';
 import { drawInk, type Mark } from '../coaching/chalk.ts';
 import { sculptFor } from '../tabletop/sculpt.ts';
 import { movePreview, routeMap, rollsAlong, type MovePreview } from '../preview.ts';
@@ -31,8 +31,6 @@ let cols = 0,
 const scale = 64;
 let layout = grid(0, 0, false);
 const project = (s: Square) => layout.project(s);
-let pinned: Square | null = null;
-let lit: Element[] = [];
 function labels(node: HTMLElement, values: string[]) {
   node.replaceChildren(
     ...values.map((value) => {
@@ -42,19 +40,21 @@ function labels(node: HTMLElement, values: string[]) {
     }),
   );
 }
-export function highlight(hover: Square | null) {
-  const cell = hover ?? pinned;
-  const tag = $('square');
-  const id = cell ? address(cell) : '';
-  if (tag.textContent === id) return;
-  tag.textContent = id;
-  for (const el of lit) el.classList.remove('lit');
-  lit = [];
-  if (!cell) return;
-  const { x, y } = project(cell);
-  lit = [$('columns').children[x]!, $('rows').children[y]!];
-  for (const el of lit) el.classList.add('lit');
-}
+const ticks: Record<'hovered' | 'lit', Element[]> = { hovered: [], lit: [] };
+const focus = coordinateFocus(
+  (text) => {
+    $('square').textContent = text;
+  },
+  (kind, cell) => {
+    for (const tick of ticks[kind]) tick.classList.remove(kind);
+    ticks[kind].length = 0;
+    if (!cell) return;
+    const { x, y } = project(cell);
+    ticks[kind].push($('columns').children[x]!, $('rows').children[y]!);
+    for (const tick of ticks[kind]) tick.classList.add(kind);
+  },
+);
+export const highlight = focus.hover;
 const crop = (v: number, max: number) => Math.min(max - 1, Math.max(0, v));
 export function hit(x: number, y: number, s: GameState, magnet: boolean) {
   const r = field.getBoundingClientRect();
@@ -245,7 +245,6 @@ export function paint(view: Frame) {
     layout = grid(cols, rows, wide);
     labels($('columns'), layout.columns);
     labels($('rows'), layout.ranks);
-    $('square').textContent = '';
     drawField(s);
   }
   const g = surface('lines');
@@ -271,8 +270,7 @@ export function paint(view: Frame) {
   };
   const person = s.players.find((p) => p.id === selected);
   const target = aim ?? marks.find((m) => m.ink === 'ghost')?.points[0] ?? marks.at(-1)?.points.at(-1) ?? person?.pos;
-  pinned = target && onPitch(s.format, target) ? target : null;
-  highlight(null);
+  focus.pin(target && onPitch(s.format, target) ? target : null);
   if (person && view.canWalk) {
     g.save();
     g.globalAlpha = 0.6;

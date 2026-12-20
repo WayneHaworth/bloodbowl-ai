@@ -1092,9 +1092,11 @@ stage.onpointermove = (e) => {
 };
 stage.onpointerleave = () => highlight(null);
 stage.onpointercancel = () => {
+  highlight(null);
   tap = undefined;
 };
 window.addEventListener('blur', () => {
+  highlight(null);
   tap = undefined;
 });
 window.addEventListener('storage', (e) => {

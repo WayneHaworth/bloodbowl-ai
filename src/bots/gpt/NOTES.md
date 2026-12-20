@@ -367,3 +367,10 @@ Checked a phone layout, a safe assist, the closed drawer, a restored
 Stumble / Push decision, a tap on the physical die and the armour roll.
 Next check physical iPhone performance, especially queued rolls.
 See decision 0027. No bot change or development gate required.
+
+### Apprentice coordinate hover
+
+Wayne wanted to scan the pitch without moving the gold markers. The corner
+readout stays instant. A 200 ms pause shows a softer highlight and leaves
+the selected square pinned. Tests cover sweeps, cancellation and changing
+selection. Next check whether the delay feels right in play. See 0028.
